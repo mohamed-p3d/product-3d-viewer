@@ -5,7 +5,7 @@ import { searchSketchfab, downloadGlb, hasSketchfab } from './sketchfab.mjs'
 import { startGeneration, pollGeneration, hasGenerator } from './meshy.mjs'
 import { getCached, putCached, cacheKey } from './store.mjs'
 import { productInfo, imageFile, streamImage } from './productinfo.mjs'
-import { createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore, requestApproval, decide, cacheGet, cacheSet, recordVisit, setPicks, removeVisitor } from './visitors.mjs'
+import { createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore, requestApproval, decide, cacheGet, cacheSet, recordVisit, setPicks, removeVisitor, listProducts, saveProduct, deleteProduct, hideProduct } from './visitors.mjs'
 import { ask as askAssistant, hasAssistant } from './assistant.mjs'
 
 // A visitor name is letters (Arabic or Latin) plus spaces, hyphens and apostrophes.
@@ -86,6 +86,25 @@ export async function handle(req, res) {
       const rec = await getVisitor(url.searchParams.get('id'))
       if (!rec) return json(res, 404, { error: 'unknown visitor' })
       return json(res, 200, { id: rec.id, first: rec.first, last: rec.last, approved: Boolean(rec.approved), pending: Boolean(rec.pending) })
+    }
+
+    if (p === '/api/products' && req.method === 'GET') {
+      const out = await listProducts()
+      return json(res, 200, out)
+    }
+
+    if (p === '/api/admin/product' && req.method === 'POST') {
+      const body = await readBody(req)
+      const expected = process.env.ADMIN_TOKEN || ''
+      const key = String(body.key || '')
+      if (!expected || key.length !== expected.length || !timingSafeEqual(key, expected)) {
+        return json(res, 401, { error: 'not allowed' })
+      }
+      if (body.action === 'delete') return json(res, 200, await deleteProduct(body.id))
+      if (body.action === 'hide') return json(res, 200, await hideProduct(body.id, Boolean(body.hide)))
+      const saved = await saveProduct(body.product || {})
+      if (saved.error) return json(res, 400, saved)
+      return json(res, 200, saved)
     }
 
     if (p === '/api/visit' && req.method === 'POST') {

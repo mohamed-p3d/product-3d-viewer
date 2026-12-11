@@ -215,3 +215,50 @@ export async function removeVisitor(visitorId) {
   ])
   return { removed: true }
 }
+
+// Products the owner adds or hides from the admin panel. They live beside the
+// built-in catalogue and are served to both links from the same place.
+export async function listProducts() {
+  try {
+    const raw = (await cmd('HGETALL', 'products')) || []
+    const out = []
+    for (let i = 0; i < raw.length; i += 2) {
+      try {
+        out.push(JSON.parse(raw[i + 1]))
+      } catch {
+        /* skip a bad row */
+      }
+    }
+    const hidden = (await cmd('SMEMBERS', 'products:hidden')) || []
+    return { items: out, hidden }
+  } catch {
+    return { items: [], hidden: [] }
+  }
+}
+
+export async function saveProduct(product) {
+  const id = String(product.id || '').slice(0, 60) || `p-${Date.now()}`
+  const rec = {
+    id,
+    name: String(product.name || '').slice(0, 90),
+    brand: String(product.brand || '').slice(0, 40),
+    category: String(product.category || '').slice(0, 30),
+    source: String(product.source || '').slice(0, 400),
+    images: (Array.isArray(product.images) ? product.images : [product.image]).filter(Boolean).slice(0, 6).map((u) => String(u).slice(0, 600)),
+    custom: true,
+  }
+  if (!rec.name || !rec.images.length) return { error: 'name and image are required' }
+  await cmd('HSET', 'products', id, JSON.stringify(rec))
+  return rec
+}
+
+export async function deleteProduct(id) {
+  await cmd('HDEL', 'products', String(id))
+  return { deleted: true }
+}
+
+export async function hideProduct(id, hide) {
+  if (hide) await cmd('SADD', 'products:hidden', String(id))
+  else await cmd('SREM', 'products:hidden', String(id))
+  return { id, hidden: Boolean(hide) }
+}

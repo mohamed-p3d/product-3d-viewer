@@ -111,7 +111,7 @@ export function infoKey(name) {
   return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }
 
-async function fetchPage(url) {
+async function fetchPage(url, ms = 15000) {
   const r = await fetch(url, {
     headers: {
       'user-agent': UA,
@@ -119,10 +119,15 @@ async function fetchPage(url) {
       'accept-language': 'en-US,en;q=0.9',
     },
     redirect: 'follow',
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(ms),
   })
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
   return await r.text()
+}
+
+function BRAND_OF(domain) {
+  const hit = Object.entries(BRAND_SITE).find(([, d]) => d === domain)
+  return hit ? hit[0] : ''
 }
 
 // Sites that are never a brand's own page: marketplaces, wikis, review sites, social.
@@ -160,6 +165,15 @@ function tokensOf(name) {
     .filter((w) => w.length > 2 || /\d/.test(w))
 }
 
+// A product URL often drops the brand ("/product/freepods-4"), so the brand word
+// must not be required to appear in it.
+function productTokens(name, brand) {
+  const all = tokensOf(name)
+  const b = String(brand || '').toLowerCase()
+  const rest = all.filter((t) => t !== b)
+  return rest.length ? rest : all
+}
+
 function scoreUrl(u, tokens) {
   const slug = u.toLowerCase()
   let n = 0
@@ -172,9 +186,13 @@ function scoreUrl(u, tokens) {
 // Brand sites publish their product URLs in sitemap.xml. That is the most reliable
 // server-side way to find a product page when the site's own search is JS-only.
 async function findInSitemap(name, domain) {
-  const tokens = tokensOf(name)
+  const tokens = productTokens(name, BRAND_OF(domain))
   if (!tokens.length) return null
   const roots = [`https://www.${domain}/sitemap.xml`, `https://${domain}/sitemap.xml`]
+  try {
+    const robots = await fetchPage(`https://www.${domain}/robots.txt`)
+    for (const m of robots.matchAll(/^\s*sitemap:\s*(\S+)/gim)) roots.push(m[1].trim())
+  } catch { /* no robots.txt */ }
   for (const root of roots) {
     let xml = ''
     try { xml = await fetchPage(root) } catch { continue }
@@ -208,7 +226,7 @@ async function findPageOnDomain(name, domain) {
   if (!domain) return null
   const fromMap = await findInSitemap(name, domain)
   if (fromMap) return fromMap
-  const tokens = tokensOf(name)
+  const tokens = productTokens(name, BRAND_OF(domain))
   const hits = (await bingHrefs(`${name} site:${domain}`))
     .filter((u) => u.includes(domain) && !/\/support\/|\/help\/|\.pdf$|\/login|\/cart|\/search/i.test(u))
   const scored = hits.map((u) => ({ u, sc: scoreUrl(u, tokens) })).filter((c) => c.sc > 0).sort((a, b) => b.sc - a.sc)
@@ -220,24 +238,21 @@ async function findPageOnDomain(name, domain) {
 // still follow a few common shapes, so try those and keep only a page whose title
 // really is this product.
 async function tryUrlPatterns(name, domain) {
-  const tokens = tokensOf(name)
+  const tokens = productTokens(name, BRAND_OF(domain))
   const slug = tokens.join('-')
   const brandTok = tokens[0] || ''
   const shortSlug = tokens.filter((t) => t !== brandTok).join('-') || slug
   const shapes = [
-    `/product/${shortSlug}/`, `/products/${shortSlug}`, `/p/${shortSlug}`,
-    `/global/product/${shortSlug}/`, `/en-us/shop/p/${shortSlug}`,
-    `/shop/p/${shortSlug}`, `/product/${slug}/`, `/${shortSlug}`,
+    `/product/${shortSlug}/`, `/global/product/${shortSlug}/`,
+    `/en-us/shop/p/${shortSlug}`, `/products/${shortSlug}`,
   ]
   for (const shape of shapes) {
-    for (const host of [`https://www.${domain}`, `https://${domain}`]) {
-      const candidate = host + shape
-      try {
-        const html = await fetchPage(candidate)
-        const title = (meta(html, 'og:title') || '') .toLowerCase()
-        if (tokens.every((t) => title.includes(t))) return candidate
-      } catch { /* shape does not exist on this site */ }
-    }
+    const candidate = `https://www.${domain}${shape}`
+    try {
+      const html = await fetchPage(candidate, 8000)
+      const title = (meta(html, 'og:title') || '').toLowerCase()
+      if (tokens.every((t) => title.includes(t))) return candidate
+    } catch { /* shape does not exist on this site */ }
   }
   return null
 }

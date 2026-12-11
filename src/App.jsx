@@ -488,7 +488,7 @@ export default function App() {
     }
     setChoice(p)
     if (visitor) {
-      trackView(visitor, p.id)
+      trackView(visitor, p.id, p.name)
       try {
         const next = [...viewedIds.filter((x) => x !== p.id), p.id].slice(-20)
         localStorage.setItem('p3d.viewed', JSON.stringify(next))

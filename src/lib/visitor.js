@@ -64,9 +64,9 @@ export async function register(first, last) {
   return v
 }
 
-export function trackView(visitor, productId) {
+export function trackView(visitor, productId, productName) {
   if (!visitor || !productId) return
-  post('/api/view', { visitorId: visitor.id, productId }).catch(() => {})
+  post('/api/view', { visitorId: visitor.id, productId, productName }).catch(() => {})
 }
 
 export async function wishlistCall(visitor, action, productId) {

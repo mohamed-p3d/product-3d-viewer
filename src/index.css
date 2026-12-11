@@ -305,3 +305,10 @@ canvas { display: block; }
 .tt-single .tt-frame img{animation:ttTurnSolo 7s ease-in-out infinite alternate}
 @keyframes ttTurnSolo{from{transform:perspective(1100px) rotateY(-13deg) rotateX(2deg) scale(1.04)}to{transform:perspective(1100px) rotateY(13deg) rotateX(-1deg) scale(1.02)}}
 @media (prefers-reduced-motion: reduce){.tt-single .tt-frame img{animation:none}}
+
+/* On-screen orbit pad: thumb-sized targets, clear of the mode row. */
+.orbit-pad{position:absolute;inset-inline-end:10px;bottom:236px;z-index:30;display:grid;grid-template-columns:repeat(2,40px);gap:6px}
+.orbit-pad button{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:15px;line-height:1;color:#e9ecf1;background:rgba(15,18,24,.72);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);transition:transform .12s ease,background .2s ease}
+.orbit-pad button:active{transform:scale(.94);background:rgba(201,162,90,.28)}
+.orbit-pad button:focus-visible{outline:2px solid #c9a25a;outline-offset:2px}
+@media (max-height:700px){.orbit-pad{bottom:214px;grid-template-columns:repeat(2,36px)}.orbit-pad button{width:36px;height:36px}}

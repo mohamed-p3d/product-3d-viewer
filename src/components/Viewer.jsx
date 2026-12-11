@@ -176,6 +176,21 @@ function ApiBridge({ onApi }) {
         if (pos) camera.position.set(...pos)
         if (target && controls) { controls.target.set(...target); controls.update() }
       },
+      // Buttons and double-tap reset drive the same camera the finger does.
+      nudge({ dTheta = 0, dPhi = 0, zoom = 1 } = {}) {
+        if (!controls) return
+        const offset = camera.position.clone().sub(controls.target)
+        const sph = new THREE.Spherical().setFromVector3(offset)
+        sph.theta += dTheta
+        sph.phi = THREE.MathUtils.clamp(sph.phi + dPhi, 0.42, Math.PI - 0.42)
+        sph.radius = THREE.MathUtils.clamp(sph.radius * zoom, 1.3, 11)
+        camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sph))
+        controls.update()
+      },
+      reset() {
+        if (!controls) return
+        controls.reset?.()
+      },
     })
   }, [onApi, gl, scene, camera, controls])
   return null
@@ -241,6 +256,8 @@ export default function Viewer({ url, theme, autoRotate, view, viewNonce, onMeas
         panSpeed={0.8}
         minDistance={1.3}
         maxDistance={11}
+        minPolarAngle={0.42}
+        maxPolarAngle={Math.PI - 0.42}
         autoRotate={autoRotate}
         autoRotateSpeed={1.15}
       />

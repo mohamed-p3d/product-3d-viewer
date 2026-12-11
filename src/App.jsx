@@ -362,6 +362,7 @@ export default function App() {
   }
   const onMeasure = useCallback(() => {}, [])
   const onApi = useCallback((api) => { viewerApi.current = api }, [])
+  const ttApi = useRef({})
 
   const flash = (msg) => { setToast(msg); setTimeout(() => setToast(''), 1800) }
 
@@ -660,7 +661,7 @@ export default function App() {
     >
       <div className="absolute inset-0">
         {stage !== '3d' || !can3d ? (turntable ? (
-          <Turntable images={turntable.images} name={turntable.name} single={stage === 'photo' || turntable.images.length < 3} reason={turntable.reason} />
+          <Turntable images={turntable.images} name={turntable.name} single={stage === 'photo' || turntable.images.length < 3} reason={turntable.reason} onApi={(a) => { ttApi.current = a }} />
         ) : (
           <div className="stage-fallback"><p>{lang === 'ar' ? 'بنجهّز صور المنتج…' : 'Loading the product photos…'}</p></div>
         )) : (
@@ -892,6 +893,17 @@ export default function App() {
       </button>
       </>
       )}
+
+      {/* On-screen orbit pad: the same moves as a finger drag, for anyone who cannot drag. */}
+      <div className="orbit-pad" role="group" aria-label={lang === 'ar' ? 'تحكم الدوران' : 'Orbit controls'}>
+        <button type="button" aria-label={lang === 'ar' ? 'لف لليسار' : 'Rotate left'} onClick={() => (noModel ? ttApi.current.turn?.(-1) : viewerApi.current.nudge?.({ dTheta: 0.32 }))}>↺</button>
+        <button type="button" aria-label={lang === 'ar' ? 'لف لليمين' : 'Rotate right'} onClick={() => (noModel ? ttApi.current.turn?.(1) : viewerApi.current.nudge?.({ dTheta: -0.32 }))}>↻</button>
+        <button type="button" aria-label={lang === 'ar' ? 'فوق' : 'Up'} onClick={() => (noModel ? ttApi.current.zoom?.(1.12) : viewerApi.current.nudge?.({ dPhi: -0.22 }))}>↑</button>
+        <button type="button" aria-label={lang === 'ar' ? 'تحت' : 'Down'} onClick={() => (noModel ? ttApi.current.zoom?.(0.9) : viewerApi.current.nudge?.({ dPhi: 0.22 }))}>↓</button>
+        <button type="button" aria-label={lang === 'ar' ? 'تكبير' : 'Zoom in'} onClick={() => (noModel ? ttApi.current.zoom?.(1.18) : viewerApi.current.nudge?.({ zoom: 0.86 }))}>＋</button>
+        <button type="button" aria-label={lang === 'ar' ? 'تصغير' : 'Zoom out'} onClick={() => (noModel ? ttApi.current.zoom?.(0.85) : viewerApi.current.nudge?.({ zoom: 1.16 }))}>−</button>
+        <button type="button" aria-label={lang === 'ar' ? 'إعادة الضبط' : 'Reset view'} onClick={() => (noModel ? ttApi.current.reset?.() : reset())}>⟳</button>
+      </div>
 
       <CompareSheet open={compareOpen} base={active} onClose={() => setCompareOpen(false)} t={t} dark={dark} />
 

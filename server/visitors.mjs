@@ -150,3 +150,21 @@ export async function listVisitors(limit = 200) {
   for (let k = 0; k < top.length; k += 2) topProducts.push({ id: top[k], views: Number(top[k + 1]) })
   return { visitors, total: Number(total), topProducts }
 }
+
+// Small JSON cache on the same Redis: a repeated search costs nothing.
+export async function cacheGet(key) {
+  try {
+    const raw = await cmd('GET', `cache:${key}`)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+export async function cacheSet(key, value, ttlSeconds = 86400) {
+  try {
+    await cmd('SET', `cache:${key}`, JSON.stringify(value), 'EX', String(ttlSeconds))
+  } catch {
+    /* cache is best-effort */
+  }
+}

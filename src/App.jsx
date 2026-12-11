@@ -33,7 +33,7 @@ import Gate from './components/Gate'
 import Admin from './components/Admin'
 import Assistant from './components/Assistant'
 import { getVisitor, trackView, wishlistCall, localWishlist, saveLocalWishlist, visitorStatus, requestApproval } from './lib/visitor'
-import { STARTER, isFree } from './lib/starter'
+import { STARTER, offerFor, FREE_PICKS } from './lib/starter'
 import { OFFICIAL_LINKS } from './lib/officialLinks'
 import { AutoRotateIcon, CameraIcon, ExpandIcon, InfoIcon, MoonIcon, ResetIcon, ShareIcon, SunIcon } from './components/Icons'
 import { searchModels, fetchProductInfo } from './lib/api'
@@ -61,6 +61,8 @@ function sharesWord(query, title) {
 }
 
 const START_MODEL = CATALOG[0]
+
+const BUILD_TAG = 'b2026-12-11-2'
 
 export default function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('p3d-theme') || 'dark')
@@ -97,6 +99,14 @@ export default function App() {
   const [visitor, setVisitor] = useState(() => getVisitor())
   const [favs, setFavs] = useState(() => localWishlist())
   const [approved, setApproved] = useState(false)
+  const [picks, setPicks] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('p3d.picks') || '[]')
+    } catch {
+      return []
+    }
+  })
+  const [choosing, setChoosing] = useState([])
   const [lockP, setLockP] = useState(null)
   const [reqState, setReqState] = useState('')
   const [showAdmin, setShowAdmin] = useState(false)
@@ -384,7 +394,20 @@ export default function App() {
     }
   }, [visitor, adminToken])
 
-  const locked = (id) => !adminToken && !approved && !isFree(id)
+  // A visitor picks three products out of a five-product offer; those three are open,
+  // everything else stays visible with a lock on the card.
+  const locked = (id) => !adminToken && !approved && !picks.includes(id)
+  const needsPick = !adminToken && !approved && picks.length < FREE_PICKS
+  const savePicks = () => {
+    const chosen = choosing.slice(0, FREE_PICKS)
+    setPicks(chosen)
+    try {
+      localStorage.setItem('p3d.picks', JSON.stringify(chosen))
+    } catch {
+      /* ignore */
+    }
+    setChoosing([])
+  }
 
   const askApproval = async () => {
     if (!visitor || !lockP) return
@@ -429,10 +452,7 @@ export default function App() {
 
   if (home) {
     return (
-      <div className="app-root">
-        <div className="credit-row" style={{ position: 'absolute', top: 'max(0.75rem,env(safe-area-inset-top))', insetInline: 0, zIndex: 5 }}>
-          <span className="credit-line">Created by Mohamed Mostafa</span>
-        </div>
+      <div className="app-root" data-build={BUILD_TAG}>
         <HomeGrid
           items={STARTER}
           ar={lang === 'ar'}
@@ -442,12 +462,21 @@ export default function App() {
           recs={recs}
           locked={locked}
           onPick={openProduct}
+          offer={offerFor(0)}
+          picking={needsPick}
+          chosen={choosing}
+          onChoose={(id) =>
+            setChoosing((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length >= FREE_PICKS ? cur : [...cur, id]))
+          }
+          onConfirmPicks={savePicks}
           notice={
             adminToken
               ? (lang === 'ar' ? 'لينك المالك · كل المنتجات مفتوحة' : 'Owner link · everything is open')
               : approved
                 ? (lang === 'ar' ? 'المتجر كله مفتوح لك' : 'The whole store is open for you')
-                : (lang === 'ar' ? '3 منتجات مفتوحة لك · الباقي بموافقة' : '3 products open · the rest need approval')
+                : picks.length < FREE_PICKS
+                  ? (lang === 'ar' ? `اختار ${FREE_PICKS} منتجات تفتحهم مجانًا` : `Pick ${FREE_PICKS} products to open for free`)
+                  : (lang === 'ar' ? 'اختارتك مفتوحة · الباقي بم موافقة المسؤول' : 'Your picks are open · the rest need the admin\'s approval')
           }
         />
 

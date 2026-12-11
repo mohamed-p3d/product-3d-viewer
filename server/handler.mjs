@@ -5,7 +5,7 @@ import { searchSketchfab, downloadGlb, hasSketchfab } from './sketchfab.mjs'
 import { startGeneration, pollGeneration, hasGenerator } from './meshy.mjs'
 import { getCached, putCached, cacheKey } from './store.mjs'
 import { productInfo, imageFile, streamImage } from './productinfo.mjs'
-import { createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore, requestApproval, decide } from './visitors.mjs'
+import { createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore, requestApproval, decide, cacheGet, cacheSet } from './visitors.mjs'
 import { ask as askAssistant, hasAssistant } from './assistant.mjs'
 
 // A visitor name is letters (Arabic or Latin) plus spaces, hyphens and apostrophes.
@@ -154,6 +154,30 @@ export async function handle(req, res) {
       return res.end(buf)
     }
 
+
+    // Live product lookup: the store's engine. Anything the customer types resolves to
+    // a real product with images from the brand's own page, and the answer is cached.
+    if (p === '/api/live-search' && req.method === 'GET') {
+      const q = (url.searchParams.get('q') || '').trim().slice(0, 80)
+      if (!q) return json(res, 400, { error: 'q is required' })
+      const key = `live:${q.toLowerCase()}`
+      const hit = await cacheGet(key).catch(() => null)
+      if (hit) return json(res, 200, { ...hit, cached: true })
+      const info = await productInfo({ name: q })
+      const images = (info.images || []).filter(Boolean).slice(0, 6)
+      const host = req.headers['x-forwarded-host'] || req.headers.host
+      const proto = req.headers['x-forwarded-proto'] || 'https'
+      const out = {
+        query: q,
+        name: info.pageTitle || q,
+        brand: (info.source && info.source.brand) || '',
+        images: host ? images.map((src) => (src.startsWith('/') ? `${proto}://${host}${src}` : src)) : images,
+        source: info.source || null,
+        found: images.length > 0,
+      }
+      if (out.found) await cacheSet(key, out).catch(() => {})
+      return json(res, 200, out)
+    }
 
     if (p === '/api/product-info' && req.method === 'GET') {
       const name = (url.searchParams.get('name') || '').trim()

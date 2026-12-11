@@ -1,8 +1,27 @@
+import LiveSearch from './LiveSearch'
 // Home: a fast shelf of products. No three.js and no model request on first paint.
-export default function HomeGrid({ items, onPick, ar, visitor, favs = [], onFav, recs = [], locked = () => false, notice = '' }) {
+const onImgError = (e) => {
+  const img = e.currentTarget
+  if (!img.dataset.step) {
+    img.dataset.step = 'proxy'
+    img.src = `https://product-3d-viewer.vercel.app/api/img?u=${encodeURIComponent(img.dataset.src || img.src)}`
+    return
+  }
+  if (img.dataset.step === 'proxy') {
+    img.dataset.step = 'fallback'
+    img.src = './fallback.svg'
+  }
+}
+
+export default function HomeGrid({
+  items, onPick, ar, visitor, favs = [], onFav, recs = [], locked = () => false, notice = '',
+  offer = [], picking = false, chosen = [], onChoose, onConfirmPicks,
+}) {
   const favItems = favs.map((id) => items.find((p) => p.id === id)).filter(Boolean)
   return (
     <div className="home">
+      <p className="home-credit">Created by Mohamed Mostafa</p>
+
       <header className="home-head">
         <h1 className="home-title">{ar ? 'برا الصندوق' : 'Out of the Box'}</h1>
         <p className="home-sub">
@@ -19,23 +38,50 @@ export default function HomeGrid({ items, onPick, ar, visitor, favs = [], onFav,
         </p>
       ) : null}
 
+            {picking ? (
+        <section className="pick">
+          <p className="pick-title">{ar ? 'اختار 3 منتجات تفتحهم مجانًا' : 'Pick 3 products to open for free'}</p>
+          <p className="pick-sub">
+            {ar ? `من ${offer.length} منتجات معروضة · باقي المتجر تحت، ظاهر ومقفول` : `Out of ${offer.length} offered · the rest of the store is below, visible and locked`}
+          </p>
+          <div className="pick-grid">
+            {offer.map((p) => {
+              const on = chosen.includes(p.id)
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={`pick-card ${on ? 'on' : ''}`}
+                  onClick={() => onChoose?.(p.id)}
+                  aria-pressed={on}
+                >
+                  <span className="pick-shot">
+                    <img src={p.images[0]} alt={p.name} data-src={p.images[0]} loading="lazy" onError={onImgError} />
+                  </span>
+                  <span className="pick-name">{p.name}</span>
+                  {on ? <span className="pick-tick">✓</span> : null}
+                </button>
+              )
+            })}
+          </div>
+          <div className="pick-bar">
+            <span className="pick-count">{`${chosen.length} من 3`}</span>
+            <button type="button" className="pick-confirm" disabled={chosen.length !== 3} onClick={onConfirmPicks}>
+              {ar ? 'تأكيد الاختيار' : 'Confirm picks'}
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      <LiveSearch items={items} ar={ar} onPick={onPick} />
+
       {favItems.length ? (
         <>
           <p className="home-sect">{ar ? 'مفضلتك' : 'Your wishlist'}</p>
           <div className="home-fav">
             {favItems.map((p) => (
               <button key={p.id} type="button" className="home-fav-item" onClick={() => onPick(p)}>
-                <img
-                  src={p.images[0]}
-                  alt={p.name}
-                  loading="lazy"
-                  onError={(e) => {
-                    if (!e.currentTarget.dataset.fb) {
-                      e.currentTarget.dataset.fb = '1'
-                      e.currentTarget.src = './fallback.svg'
-                    }
-                  }}
-                />
+                <img src={p.images[0]} alt={p.name} data-src={p.images[0]} loading="lazy" onError={onImgError} />
                 <span>{p.name}</span>
               </button>
             ))}
@@ -49,17 +95,7 @@ export default function HomeGrid({ items, onPick, ar, visitor, favs = [], onFav,
           <div className="home-fav">
             {recs.map((p) => (
               <button key={p.id} type="button" className="home-fav-item" onClick={() => onPick(p)}>
-                <img
-                  src={p.images[0]}
-                  alt={p.name}
-                  loading="lazy"
-                  onError={(e) => {
-                    if (!e.currentTarget.dataset.fb) {
-                      e.currentTarget.dataset.fb = '1'
-                      e.currentTarget.src = './fallback.svg'
-                    }
-                  }}
-                />
+                <img src={p.images[0]} alt={p.name} data-src={p.images[0]} loading="lazy" onError={onImgError} />
                 <span>{p.name}</span>
               </button>
             ))}
@@ -90,22 +126,11 @@ export default function HomeGrid({ items, onPick, ar, visitor, favs = [], onFav,
               {favs.includes(p.id) ? '♥' : '♡'}
             </span>
             <span className="home-shot">
-              <img
-                src={p.images[0]}
-                alt={p.name}
-                loading="lazy"
-                decoding="async"
-                onError={(e) => {
-                  if (!e.currentTarget.dataset.fb) {
-                    e.currentTarget.dataset.fb = '1'
-                    e.currentTarget.src = './fallback.svg'
-                  }
-                }}
-              />
+              <img src={p.images[0]} alt={p.name} data-src={p.images[0]} loading="lazy" decoding="async" onError={onImgError} />
               {locked(p.id) ? (
                 <span className="home-lock">
                   <span className="home-lock-ico">🔒</span>
-                  <span>{ar ? 'محتاج موافقة' : 'Needs approval'}</span>
+                  <span>{ar ? 'محتاج موافقة المسؤول' : 'Needs the admin'}</span>
                 </span>
               ) : null}
             </span>

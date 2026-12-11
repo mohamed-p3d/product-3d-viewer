@@ -28,6 +28,8 @@ import HotspotCard from './components/HotspotCard'
 import { HOTSPOTS } from './lib/specs'
 import CompareSheet from './components/CompareSheet'
 import Turntable from './components/Turntable'
+import HomeGrid from './components/HomeGrid'
+import { STARTER } from './lib/starter'
 import { OFFICIAL_LINKS } from './lib/officialLinks'
 import { AutoRotateIcon, CameraIcon, ExpandIcon, InfoIcon, MoonIcon, ResetIcon, ShareIcon, SunIcon } from './components/Icons'
 import { searchModels, fetchProductInfo } from './lib/api'
@@ -83,6 +85,10 @@ export default function App() {
   const [initialCamera, setInitialCamera] = useState(null)
   const shellRef = useRef(null)
   const reqId = useRef(0)
+  // Home shelf: a product grid that paints without three.js. Tapping a card asks
+  // the customer how they want to see it (3D or 360°), it never guesses.
+  const [home, setHome] = useState(() => !new URLSearchParams(window.location.search).get('p'))
+  const [choice, setChoice] = useState(null)
 
   const { progress, active: modelLoading } = useProgress()
   // Capability tier decided at load from WebGL2, GPU string, memory, cores and DPR.
@@ -330,6 +336,62 @@ export default function App() {
     const t0 = setTimeout(() => setStalled(true), 20000)
     return () => clearTimeout(t0)
   }, [modelLoading, progress >= 100])
+
+  if (home) {
+    return (
+      <div className="app-root">
+        <div className="credit-row" style={{ position: 'absolute', top: 'max(0.75rem,env(safe-area-inset-top))', insetInline: 0, zIndex: 5 }}>
+          <span className="credit-line">Created by Mohamed Mostafa</span>
+        </div>
+        <HomeGrid items={STARTER} ar={lang === 'ar'} onPick={(p) => setChoice(p)} />
+        {choice && (
+          <div className="choice-backdrop" onClick={() => setChoice(null)}>
+            <div className="choice-card" onClick={(e) => e.stopPropagation()}>
+              <p className="choice-name">{choice.name}</p>
+              <div className="choice-actions">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChoice(null)
+                    setHome(false)
+                    setViewMode(null)
+                    setTurntable(null)
+                    setQuery(choice.name)
+                  }}
+                >
+                  3D
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Clear any pending search first, so its async result can never
+                    // overwrite the product the customer actually picked.
+                    setQuery('')
+                    setChoice(null)
+                    setHome(false)
+                    setTurntable({
+                      name: choice.name,
+                      pageTitle: choice.name,
+                      images: choice.images,
+                      sourceUrl: choice.source,
+                      sourceType: 'official',
+                    })
+                    setActive({ id: `photos-${choice.id}`, name: choice.name, source: 'photos', hue: '#c9a25a' })
+                    setViewMode('360')
+                  }}
+                >
+                  {lang === 'ar' ? 'لفة 360°' : '360°'}
+                </button>
+              </div>
+              <button type="button" className="choice-cancel" onClick={() => setChoice(null)}>
+                {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div

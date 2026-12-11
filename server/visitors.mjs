@@ -45,6 +45,8 @@ export async function createVisitor({ first, last, device }) {
     first: clean(first, 40),
     last: clean(last, 40),
     ts: now,
+    approved: false,
+    pending: false,
     device: {
       ua: clean(device?.ua, 220),
       platform: clean(device?.platform, 60),
@@ -60,6 +62,29 @@ export async function createVisitor({ first, last, device }) {
     ['INCR', 'visitors:count'],
   ])
   return rec
+}
+
+export async function requestApproval(visitorId) {
+  const v = await getVisitor(visitorId)
+  if (!v) return { error: 'unknown visitor' }
+  if (v.approved) return { approved: true, pending: false }
+  const rec = { ...v, pending: true }
+  await pipeline([
+    ['SET', `visitor:${v.id}`, JSON.stringify(rec)],
+    ['ZADD', 'requests', String(Date.now()), v.id],
+  ])
+  return { approved: false, pending: true }
+}
+
+export async function decide(visitorId, approve) {
+  const v = await getVisitor(visitorId)
+  if (!v) return { error: 'unknown visitor' }
+  const rec = { ...v, approved: Boolean(approve), pending: false }
+  await pipeline([
+    ['SET', `visitor:${v.id}`, JSON.stringify(rec)],
+    ['ZREM', 'requests', v.id],
+  ])
+  return { id: v.id, approved: rec.approved }
 }
 
 export async function getVisitor(id) {
@@ -100,6 +125,7 @@ export async function listVisitors(limit = 200) {
   const total = (await cmd('GET', 'visitors:count')) || ids.length
   const recs = await pipeline(ids.map((id) => ['GET', `visitor:${id}`]))
   const viewSets = await pipeline(ids.map((id) => ['HGETALL', `views:${id}`]))
+  const pendingIds = (await cmd('ZREVRANGE', 'requests', '0', '199')) || []
   const visitors = ids.map((id, i) => {
     let rec = null
     try {
@@ -111,7 +137,13 @@ export async function listVisitors(limit = 200) {
     const views = {}
     for (let k = 0; k < flat.length; k += 2) views[flat[k]] = Number(flat[k + 1])
     const viewedCount = Object.values(views).reduce((a, b) => a + b, 0)
-    return { ...(rec || { id }), views, viewedCount, distinctProducts: Object.keys(views).length }
+    return {
+      ...(rec || { id }),
+      views,
+      viewedCount,
+      distinctProducts: Object.keys(views).length,
+      pending: pendingIds.includes(id) || Boolean(rec?.pending),
+    }
   })
   const top = (await cmd('ZREVRANGE', 'products:views', '0', '9', 'WITHSCORES')) || []
   const topProducts = []

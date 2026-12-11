@@ -89,3 +89,14 @@ export function saveLocalWishlist(items) {
     /* ignore */
   }
 }
+
+export async function visitorStatus(id) {
+  const base = await apiBase()
+  const r = await fetch(`${base}/api/visitor?id=${encodeURIComponent(id)}`)
+  if (!r.ok) return null
+  return r.json().catch(() => null)
+}
+
+export async function requestApproval(visitorId) {
+  return post('/api/approval', { visitorId })
+}

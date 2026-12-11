@@ -1,3 +1,7 @@
+// The products a new visitor can open for free. Change this list to change the offer.
+export const FREE_IDS = ['iphone-15-pro', 'bose-qc-ultra', 'galaxy-s24']
+export const isFree = (id) => FREE_IDS.includes(id)
+
 // Starter shelf: well-known products whose official pages publish clean studio shots.
 // Every image URL was opened and checked to have a plain white/transparent background.
 export const STARTER = [

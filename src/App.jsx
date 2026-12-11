@@ -32,8 +32,8 @@ import HomeGrid from './components/HomeGrid'
 import Gate from './components/Gate'
 import Admin from './components/Admin'
 import Assistant from './components/Assistant'
-import { getVisitor, trackView, wishlistCall, localWishlist, saveLocalWishlist } from './lib/visitor'
-import { STARTER } from './lib/starter'
+import { getVisitor, trackView, wishlistCall, localWishlist, saveLocalWishlist, visitorStatus, requestApproval } from './lib/visitor'
+import { STARTER, isFree } from './lib/starter'
 import { OFFICIAL_LINKS } from './lib/officialLinks'
 import { AutoRotateIcon, CameraIcon, ExpandIcon, InfoIcon, MoonIcon, ResetIcon, ShareIcon, SunIcon } from './components/Icons'
 import { searchModels, fetchProductInfo } from './lib/api'
@@ -96,6 +96,10 @@ export default function App() {
   // Who is visiting, and what they saved. The name is required before the store opens.
   const [visitor, setVisitor] = useState(() => getVisitor())
   const [favs, setFavs] = useState(() => localWishlist())
+  const [approved, setApproved] = useState(false)
+  const [lockP, setLockP] = useState(null)
+  const [reqState, setReqState] = useState('')
+  const [showAdmin, setShowAdmin] = useState(false)
 
   const { progress, active: modelLoading } = useProgress()
   // Capability tier decided at load from WebGL2, GPU string, memory, cores and DPR.
@@ -344,6 +348,14 @@ export default function App() {
     return () => clearTimeout(t0)
   }, [modelLoading, progress >= 100])
 
+  const viewedIds = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('p3d.viewed') || '[]')
+    } catch {
+      return []
+    }
+  })()
+
   // Private owner page, reachable only through the long link.
   const adminToken = (() => {
     try {
@@ -354,15 +366,38 @@ export default function App() {
     }
   })()
 
-  const viewedIds = (() => {
-    try {
-      return JSON.parse(localStorage.getItem('p3d.viewed') || '[]')
-    } catch {
-      return []
+  // Refresh the approval state so an approved visitor gets the rest of the store.
+  useEffect(() => {
+    if (!visitor || adminToken) return undefined
+    let alive = true
+    visitorStatus(visitor.id)
+      .then((st) => {
+        if (alive && st) setApproved(Boolean(st.approved))
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
     }
-  })()
+  }, [visitor, adminToken])
+
+  const locked = (id) => !adminToken && !approved && !isFree(id)
+
+  const askApproval = async () => {
+    if (!visitor || !lockP) return
+    try {
+      await requestApproval(visitor.id)
+      setReqState('sent')
+    } catch {
+      setReqState('err')
+    }
+  }
 
   const openProduct = (p) => {
+    if (!adminToken && !approved && !isFree(p.id)) {
+      setReqState('')
+      setLockP(p)
+      return
+    }
     setChoice(p)
     if (visitor) {
       trackView(visitor, p.id)
@@ -386,8 +421,7 @@ export default function App() {
   const lastCat = (STARTER.find((p) => p.id === viewedIds[viewedIds.length - 1]) || {}).category
   const recs = STARTER.filter((p) => !viewedIds.includes(p.id) && (!lastCat || p.category === lastCat)).slice(0, 4)
 
-  if (adminToken) return <Admin token={adminToken} />
-  if (!visitor) return <Gate ar={lang === 'ar'} onDone={(v) => setVisitor(v)} />
+  if (!visitor && !adminToken) return <Gate ar={lang === 'ar'} onDone={(v) => setVisitor(v)} />
 
   if (home) {
     return (
@@ -402,8 +436,48 @@ export default function App() {
           favs={favs}
           onFav={toggleFav}
           recs={recs}
+          locked={locked}
           onPick={openProduct}
         />
+        <p className="home-open">
+          {adminToken ? (
+            <>{lang === 'ar' ? 'انت داخل بحساب المالك: كل المنتجات مفتوحة.' : 'Owner link: everything is unlocked.'}</>
+          ) : approved ? (
+            <>{lang === 'ar' ? 'المتجر كله مفتوح لك.' : 'The whole store is open for you.'}</>
+          ) : (
+            <>{lang === 'ar' ? 'مفتوح لك مجانًا 3 منتجات بكل الأوضاع. الباقي محتاج موافقة من صاحب المتجر.' : 'Three products are open to you in every mode. The rest need the owner\'s approval.'}</>
+          )}
+        </p>
+        {lockP ? (
+          <div className="choice-backdrop" onClick={() => setLockP(null)}>
+            <div className="lock-card" onClick={(e) => e.stopPropagation()}>
+              <p className="lock-title">{lockP.name}</p>
+              <p className="lock-body">
+                {lang === 'ar'
+                  ? 'المنتج ده بره الـ3 المفتوحين. تقدر تطلب موافقة صاحب المتجر، وأول ما يوافق هيتفتح لك مع باقي المتجر.'
+                  : 'This one is outside the three open products. Ask the owner for approval and it opens for you once they agree.'}
+              </p>
+              {reqState === 'sent' ? (
+                <p className="lock-done">{lang === 'ar' ? 'طلبك اتبعت. هنعلمك أول ما يترد.' : 'Request sent. You will see it once it is answered.'}</p>
+              ) : null}
+              {reqState === 'err' ? (
+                <p className="lock-body">{lang === 'ar' ? 'الطلب مروحش. جرّب تاني.' : 'The request did not go through. Try again.'}</p>
+              ) : null}
+              <button type="button" className="lock-btn" onClick={askApproval}>
+                {lang === 'ar' ? 'اطلب موافقة' : 'Ask for approval'}
+              </button>
+              <button type="button" className="lock-btn ghost" onClick={() => setLockP(null)}>
+                {lang === 'ar' ? 'شوف المفتوح' : 'See the open ones'}
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {adminToken ? (
+          <button type="button" className="adm-fab" onClick={() => setShowAdmin(true)}>
+            {lang === 'ar' ? 'لوحة الزوار' : 'Visitors'}
+          </button>
+        ) : null}
+        {adminToken && showAdmin ? <Admin token={adminToken} onClose={() => setShowAdmin(false)} /> : null}
         <Assistant
           ar={lang === 'ar'}
           catalog={STARTER.map((p) => ({ id: p.id, name: p.name, brand: p.brand, category: p.category }))}

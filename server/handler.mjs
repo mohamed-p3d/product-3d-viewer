@@ -5,7 +5,7 @@ import { searchSketchfab, downloadGlb, hasSketchfab } from './sketchfab.mjs'
 import { startGeneration, pollGeneration, hasGenerator } from './meshy.mjs'
 import { getCached, putCached, cacheKey } from './store.mjs'
 import { productInfo, imageFile, streamImage } from './productinfo.mjs'
-import { createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore } from './visitors.mjs'
+import { createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore, requestApproval, decide } from './visitors.mjs'
 import { ask as askAssistant, hasAssistant } from './assistant.mjs'
 
 // A visitor name is letters (Arabic or Latin) plus spaces, hyphens and apostrophes.
@@ -69,7 +69,26 @@ export async function handle(req, res) {
     if (p === '/api/visitor' && req.method === 'GET') {
       const rec = await getVisitor(url.searchParams.get('id'))
       if (!rec) return json(res, 404, { error: 'unknown visitor' })
-      return json(res, 200, { id: rec.id, first: rec.first, last: rec.last })
+      return json(res, 200, { id: rec.id, first: rec.first, last: rec.last, approved: Boolean(rec.approved), pending: Boolean(rec.pending) })
+    }
+
+    if (p === '/api/approval' && req.method === 'POST') {
+      const body = await readBody(req)
+      const out = await requestApproval(body.visitorId)
+      if (out.error) return json(res, 400, out)
+      return json(res, 200, out)
+    }
+
+    if (p === '/api/admin/decision' && req.method === 'POST') {
+      const body = await readBody(req)
+      const expected = process.env.ADMIN_TOKEN || ''
+      const key = String(body.key || '')
+      if (!expected || key.length !== expected.length || !timingSafeEqual(key, expected)) {
+        return json(res, 401, { error: 'not allowed' })
+      }
+      const out = await decide(body.visitorId, Boolean(body.approve))
+      if (out.error) return json(res, 400, out)
+      return json(res, 200, out)
     }
 
     if (p === '/api/view' && req.method === 'POST') {

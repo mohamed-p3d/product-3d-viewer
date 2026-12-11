@@ -3,7 +3,7 @@ import { getConfig } from '../lib/config'
 
 // Private page for the owner: everyone who signed up, when, from what device,
 // and what they looked at. Reached only through the long unguessable link.
-export default function Admin({ token }) {
+export default function Admin({ token, onClose }) {
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(true)
@@ -29,6 +29,24 @@ export default function Admin({ token }) {
     }
   }, [token])
 
+  async function decide(visitorId, approve) {
+    try {
+      const cfg = await getConfig()
+      const r = await fetch(`${cfg.apiBase}/api/admin/decision`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: token, visitorId, approve }),
+      })
+      if (!r.ok) return
+      setData((d) => ({
+        ...d,
+        visitors: d.visitors.map((v) => (v.id === visitorId ? { ...v, approved: approve, pending: false } : v)),
+      }))
+    } catch {
+      /* leave the row as it was */
+    }
+  }
+
   const when = (ts) => {
     try {
       return new Date(ts).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' })
@@ -42,6 +60,11 @@ export default function Admin({ token }) {
       <header className="adm-head">
         <h1>الزوار المسجلين</h1>
         {data ? <p className="adm-sub">{data.total} زائر · آخر {data.visitors.length}</p> : null}
+        {onClose ? (
+          <button type="button" className="adm-btn" style={{ marginTop: 10 }} onClick={onClose}>
+            رجوع للمتجر
+          </button>
+        ) : null}
       </header>
       {busy ? <p className="adm-msg">بنجيب البيانات…</p> : null}
       {err ? <p className="adm-msg bad">{err}</p> : null}
@@ -60,11 +83,21 @@ export default function Admin({ token }) {
           <article key={v.id} className="adm-row">
             <div className="adm-name">
               {v.first} {v.last}
+              {v.pending && !v.approved ? <span className="adm-badge">طلب موافقة</span> : null}
+              {v.approved ? <span className="adm-badge" style={{ background: '#6bbf8a', color: '#07130b' }}>موافَق</span> : null}
             </div>
             <div className="adm-meta">{when(v.ts)}</div>
             <div className="adm-meta">{v.device?.platform || '—'} · {v.device?.screen || ''}</div>
             <div className="adm-views">
               {v.distinctProducts} منتج · {v.viewedCount} مشاهدة
+            </div>
+            <div className="adm-bar">
+              <button type="button" className="adm-btn ok" onClick={() => decide(v.id, true)}>
+                موافقة
+              </button>
+              <button type="button" className="adm-btn no" onClick={() => decide(v.id, false)}>
+                إلغاء الموافقة
+              </button>
             </div>
             {Object.keys(v.views || {}).length ? (
               <div className="adm-detail">

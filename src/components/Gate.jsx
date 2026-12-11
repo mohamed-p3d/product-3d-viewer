@@ -44,6 +44,7 @@ export default function Gate({ ar, onDone }) {
     <div className="gate-root">
       <div className="gate-card">
         <p className="gate-kicker">برا الصندوق</p>
+        <div className="gate-rule" />
         <h1 className="gate-title">{ar ? 'أهلاً بيك' : 'Welcome in'}</h1>
         <p className="gate-sub">
           {ar

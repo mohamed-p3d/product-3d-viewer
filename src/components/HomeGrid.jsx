@@ -1,5 +1,5 @@
 // Home: a fast shelf of products. No three.js and no model request on first paint.
-export default function HomeGrid({ items, onPick, ar, visitor, favs = [], onFav, recs = [] }) {
+export default function HomeGrid({ items, onPick, ar, visitor, favs = [], onFav, recs = [], locked = () => false }) {
   const favItems = favs.map((id) => items.find((p) => p.id === id)).filter(Boolean)
   return (
     <div className="home">
@@ -70,6 +70,12 @@ export default function HomeGrid({ items, onPick, ar, visitor, favs = [], onFav,
             </span>
             <span className="home-shot">
               <img src={p.images[0]} alt={p.name} loading="lazy" decoding="async" />
+              {locked(p.id) ? (
+                <span className="home-lock">
+                  <span className="home-lock-ico">🔒</span>
+                  <span>{ar ? 'محتاج موافقة' : 'Needs approval'}</span>
+                </span>
+              ) : null}
             </span>
             <span className="home-name">{p.name}</span>
             <span className="home-brand">{p.brand}</span>

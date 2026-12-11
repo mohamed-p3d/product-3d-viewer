@@ -292,7 +292,8 @@ export default function App() {
           setError('')
           setTurntable(null)
           setActive(out.results[0])
-          setSheetOpen(true)
+          // The viewer stays the hero; results live behind the count chip.
+          setSheetOpen(false)
           setView((v) => ({ name: 'front', nonce: v.nonce + 1 }))
         } else {
           // No usable 3D model for this product: show its official photos as a 360° turntable

@@ -73,7 +73,7 @@ canvas { display: block; }
 .tt-plate{position:relative;width:80%;max-width:420px;aspect-ratio:1;border-radius:30px;overflow:hidden;background:radial-gradient(120% 110% at 50% 0%,#ffffff 0%,#eef1f6 58%,#dfe4ec 100%);box-shadow:0 26px 60px rgba(0,0,0,.55),inset 0 2px 0 rgba(255,255,255,.95)}
 .tt-frame{position:absolute;inset:0;display:grid;place-items:center;opacity:0;transition:opacity 1000ms cubic-bezier(.4,0,.2,1)}
 .tt-frame.on{opacity:1}
-.tt-frame img{max-width:88%;max-height:88%;object-fit:contain;mix-blend-mode:multiply;user-select:none;-webkit-user-drag:none;animation:ttTurn 2.6s ease-in-out infinite alternate;will-change:transform}
+.tt-frame img{width:100%;height:100%;object-fit:cover;object-position:center;mix-blend-mode:multiply;user-select:none;-webkit-user-drag:none;animation:ttTurn 2.6s ease-in-out infinite alternate;will-change:transform}
 .tt-disc{position:absolute;width:66%;max-width:350px;aspect-ratio:1;border-radius:50%;border:1px dashed rgba(255,255,255,.10);animation:ttSpin 18s linear infinite;pointer-events:none}
 .tt-dots{position:relative;display:flex;gap:5px}
 .tt-loading{position:relative;font-size:12px;opacity:.5}

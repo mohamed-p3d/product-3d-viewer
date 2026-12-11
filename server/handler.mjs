@@ -88,6 +88,20 @@ export async function handle(req, res) {
       return json(res, 200, { id: rec.id, first: rec.first, last: rec.last, approved: Boolean(rec.approved), pending: Boolean(rec.pending) })
     }
 
+    if (p === '/api/visit' && req.method === 'POST') {
+      const body = await readBody(req)
+      const out = await recordVisit(body.visitorId)
+      if (out.error) return json(res, 400, out)
+      return json(res, 200, out)
+    }
+
+    if (p === '/api/picks' && req.method === 'POST') {
+      const body = await readBody(req)
+      const out = await setPicks(body.visitorId, body.picks)
+      if (out.error) return json(res, 400, out)
+      return json(res, 200, out)
+    }
+
     if (p === '/api/approval' && req.method === 'POST') {
       const body = await readBody(req)
       const out = await requestApproval(body.visitorId)

@@ -19,11 +19,14 @@ export function nameMatch(query, name) {
 // product's full model name and the brand. Close is not enough - a wrong product on
 // screen is worse than no model at all.
 const GENERIC = new Set(['the', 'and', 'for', 'with', 'new', 'pro', 'plus', 'series'])
+// Titles that describe a copy, a lookalike or an accessory of the product, not the product.
+const FAKE = ['alike', 'like ', 'similar', 'style ', 'compatible', 'replica', 'clone', 'knockoff', 'stand for', 'case for', 'holder', 'low poly', 'concept', 'fan art']
 
 export function strictMatch(query, brand, candidateName) {
   const q = normalize(query)
   const n = normalize(candidateName)
   if (!q || !n) return false
+  if (FAKE.some((w) => ` ${n} `.includes(w))) return false
   const b = normalize(brand)
   const brandToken = b ? b.split(' ')[0] : ''
   if (brandToken && brandToken.length > 2 && !n.includes(brandToken)) return false

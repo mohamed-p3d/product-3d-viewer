@@ -159,7 +159,12 @@ export default function App() {
   // which looks broken on a phone, so 360 is offered only when it can really turn.
   const photoCount = (turntable?.images || []).filter(Boolean).length
   const canSpin = photoCount >= 3
-  const stage = viewMode === '360' && !canSpin && turntable ? 'photo' : viewMode || (can3d ? '3d' : 'photo')
+  // A product with no matching 3D model never enters the 3D stage, whatever the user
+  // tapped. It shows its photos and says plainly that there is no model for it.
+  const noModel = !active?.url || active?.source === 'photos'
+  const stage = noModel
+    ? (turntable ? 'photo' : 'photo')
+    : viewMode === '360' && !canSpin && turntable ? 'photo' : viewMode || (can3d ? '3d' : 'photo')
   const fps = useRef({ frames: 0, time: 0, slow: 0 })
   const gotFrame = useRef(false)
   const dropTier = useCallback((why) => {

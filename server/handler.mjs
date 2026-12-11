@@ -71,6 +71,12 @@ export async function handle(req, res) {
       const pageUrl = (url.searchParams.get('url') || '').trim()
       if (!name) return json(res, 400, { error: 'name is required' })
       const info = await productInfo({ name, brand, url: pageUrl })
+      // Absolute image URLs so the frontend can load them from any origin.
+      const host = req.headers['x-forwarded-host'] || req.headers.host
+      const proto = req.headers['x-forwarded-proto'] || 'https'
+      if (host && Array.isArray(info.images)) {
+        info.images = info.images.map((src) => (src.startsWith('/') ? `${proto}://${host}${src}` : src))
+      }
       return json(res, 200, info)
     }
 

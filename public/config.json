@@ -1,4 +1,4 @@
 {
-  "apiBase": "",
+  "apiBase": "https://product-3d-viewer.vercel.app",
   "note": "Set apiBase to the deployed backend URL (e.g. https://api.example.com) to enable live Sketchfab search, AI generation and caching. Empty = demo catalog mode."
 }

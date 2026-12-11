@@ -316,3 +316,12 @@ export async function hideProduct(id, hide) {
   else await cmd('SREM', 'products:hidden', String(id))
   return { id, hidden: Boolean(hide) }
 }
+
+// Installs the Resend key in the shared store so the mailer picks it up without a redeploy.
+export async function setMailKey(value) {
+  const val = String(value || '').trim()
+  if (!/^re_[A-Za-z0-9_-]{8,}$/.test(val)) return { error: 'bad_key' }
+  if (!hasStore()) return { error: 'no_store' }
+  await cmd('SET', 'mail:resend_key', val)
+  return { ok: true }
+}

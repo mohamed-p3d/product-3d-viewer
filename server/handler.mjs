@@ -5,8 +5,9 @@ import { searchSketchfab, downloadGlb, hasSketchfab } from './sketchfab.mjs'
 import { startGeneration, pollGeneration, hasGenerator } from './meshy.mjs'
 import { getCached, putCached, cacheKey } from './store.mjs'
 import { productInfo, imageFile, streamImage } from './productinfo.mjs'
-import { createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore, requestApproval, decide, cacheGet, cacheSet, recordVisit, setPicks, removeVisitor, listProducts, saveProduct, deleteProduct, hideProduct, setNs } from './visitors.mjs'
+import { setMailKey, createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore, requestApproval, decide, cacheGet, cacheSet, recordVisit, setPicks, removeVisitor, listProducts, saveProduct, deleteProduct, hideProduct, setNs } from './visitors.mjs'
 import { handleSite } from './siteapi.mjs'
+import { resendKey } from './mailer.mjs'
 import { ask as askAssistant, hasAssistant } from './assistant.mjs'
 import { searchEbay, hasEbay } from './ebay.mjs'
 import { allowed, EBAY_CATEGORY_IDS } from './categories.mjs'
@@ -92,7 +93,7 @@ export async function handle(req, res) {
 
   try {
     if (p === '/api/health') {
-      return json(res, 200, { ok: true, sketchfab: hasSketchfab(), generator: hasGenerator(), store: hasStore(), assistant: hasAssistant(), ebay: hasEbay(), cacheKey: cacheKey('probe') })
+      return json(res, 200, { ok: true, sketchfab: hasSketchfab(), generator: hasGenerator(), store: hasStore(), assistant: hasAssistant(), ebay: hasEbay(), mailer: Boolean(await resendKey()), cacheKey: cacheKey('probe') })
     }
 
     // ---- visitors, wishlist, admin ----
@@ -190,6 +191,18 @@ export async function handle(req, res) {
         return json(res, 401, { error: 'not allowed' })
       }
       const out = await listVisitors(300)
+      return json(res, 200, out)
+    }
+
+    if (p === '/api/admin/mailkey' && req.method === 'POST') {
+      const body = await readBody(req)
+      const expected = process.env.ADMIN_TOKEN || ''
+      const key = String(body.key || '')
+      if (!expected || key.length !== expected.length || !timingSafeEqual(key, expected)) {
+        return json(res, 401, { error: 'not allowed' })
+      }
+      const out = await setMailKey(body.value)
+      if (out.error) return json(res, 400, out)
       return json(res, 200, out)
     }
 

@@ -7,6 +7,7 @@ import { getCached, putCached, cacheKey } from './store.mjs'
 import { productInfo, imageFile, streamImage } from './productinfo.mjs'
 import { createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore, requestApproval, decide, cacheGet, cacheSet, recordVisit, setPicks, removeVisitor, listProducts, saveProduct, deleteProduct, hideProduct } from './visitors.mjs'
 import { ask as askAssistant, hasAssistant } from './assistant.mjs'
+import { searchEbay, hasEbay } from './ebay.mjs'
 
 // A visitor name is letters (Arabic or Latin) plus spaces, hyphens and apostrophes.
 // No digits, no single-character names.
@@ -69,7 +70,7 @@ export async function handle(req, res) {
 
   try {
     if (p === '/api/health') {
-      return json(res, 200, { ok: true, sketchfab: hasSketchfab(), generator: hasGenerator(), store: hasStore(), assistant: hasAssistant(), cacheKey: cacheKey('probe') })
+      return json(res, 200, { ok: true, sketchfab: hasSketchfab(), generator: hasGenerator(), store: hasStore(), assistant: hasAssistant(), ebay: hasEbay(), cacheKey: cacheKey('probe') })
     }
 
     // ---- visitors, wishlist, admin ----
@@ -216,6 +217,24 @@ export async function handle(req, res) {
       const key = `cat:${cat}:v2`
       const hit = await cacheGet(key).catch(() => null)
       if (hit) return json(res, 200, { ...hit, cached: true })
+
+      // eBay Browse wins whenever keys are configured: real listings, real prices,
+      // marketplace-hosted images. Falls through to the page crawler if it fails.
+      if (hasEbay()) {
+        try {
+          const settled = await Promise.allSettled(seeds.slice(0, 4).map((name) => searchEbay(name, 4)))
+          const items = settled
+            .filter((r) => r.status === 'fulfilled')
+            .flatMap((r) => r.value.items)
+            .map((it) => ({ ...it, category: cat }))
+          if (items.length >= 4) {
+            const out = { category: cat, items, count: items.length, source: 'ebay' }
+            await cacheSet(key, out, 21600).catch(() => {})
+            return json(res, 200, out)
+          }
+        } catch {}
+      }
+
       const host = req.headers['x-forwarded-host'] || req.headers.host
       const proto = req.headers['x-forwarded-proto'] || 'https'
       const settled = await Promise.allSettled(
@@ -238,6 +257,19 @@ export async function handle(req, res) {
       const out = { category: cat, items, count: items.length }
       if (items.length) await cacheSet(key, out, 21600).catch(() => {})
       return json(res, 200, out)
+    }
+
+    // eBay Browse search, dormant until EBAY_CLIENT_ID / EBAY_CLIENT_SECRET are set.
+    if (p === '/api/ebay-search' && req.method === 'GET') {
+      if (!hasEbay()) return json(res, 200, { configured: false, items: [], count: 0 })
+      const q = (url.searchParams.get('q') || '').trim().slice(0, 80)
+      if (!q) return json(res, 400, { error: 'q is required' })
+      try {
+        const out = await searchEbay(q, Number(url.searchParams.get('limit') || 12))
+        return json(res, 200, { configured: true, query: q, count: out.items.length, cached: out.cached, items: out.items })
+      } catch (err) {
+        return json(res, 502, { configured: true, error: String(err.message || err), items: [] })
+      }
     }
 
     // Live product lookup: the store's engine. Anything the customer types resolves to

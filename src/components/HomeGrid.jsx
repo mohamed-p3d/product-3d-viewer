@@ -15,7 +15,7 @@ const onImgError = (e) => {
 
 export default function HomeGrid({
   items, onPick, ar, visitor, favs = [], onFav, recs = [], locked = () => false, notice = '',
-  offer = [], picking = false, chosen = [], onChoose, onConfirmPicks,
+  offer = [], picking = false, chosen = [], onChoose, onConfirmPicks, cats = [], onCategory,
 }) {
   const favItems = favs.map((id) => items.find((p) => p.id === id)).filter(Boolean)
   return (
@@ -74,6 +74,23 @@ export default function HomeGrid({
       ) : null}
 
       <LiveSearch items={items} ar={ar} onPick={onPick} />
+
+      {cats.length ? (
+        <>
+          <p className="home-sect">{ar ? 'الفئات' : 'Categories'}</p>
+          <div className="cats">
+            {cats.map((c) => {
+              const rep = items.find((p) => p.category === c.id)
+              return (
+                <button key={c.id} type="button" className="cat-tile" onClick={() => onCategory?.(c.id)}>
+                  {rep ? <img src={rep.images[0]} alt={c.label} data-src={rep.images[0]} loading="lazy" onError={onImgError} /> : <span style={{ width: 46, height: 46 }} />}
+                  <span>{c.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </>
+      ) : null}
 
       {favItems.length ? (
         <>

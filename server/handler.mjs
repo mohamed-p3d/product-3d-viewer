@@ -18,6 +18,22 @@ const timingSafeEqual = (a, b) => {
   }
 }
 
+
+// Seed queries per category. Each one is resolved through the live product lookup and
+// cached, so a category page is filled with real products from the brands' own pages.
+const CATEGORY_SEEDS = {
+  phones: ['iPhone 15 Pro', 'Samsung Galaxy S24 Ultra', 'Google Pixel 8 Pro', 'Xiaomi 14', 'OnePlus 12', 'Nothing Phone 2'],
+  laptops: ['MacBook Pro 14', 'MacBook Air 15', 'Dell XPS 13', 'Lenovo ThinkPad X1 Carbon', 'ASUS Zenbook 14', 'HP Spectre x360'],
+  headphones: ['Sony WH-1000XM5', 'Bose QuietComfort Ultra', 'AirPods Max', 'Sennheiser Momentum 4', 'Beats Studio Pro', 'Marshall Major V'],
+  watches: ['Apple Watch Series 9', 'Samsung Galaxy Watch 6', 'Garmin Forerunner 265', 'Huawei Watch GT 4', 'Amazfit GTR 4'],
+  tablets: ['iPad Pro 11', 'iPad Air 11', 'Samsung Galaxy Tab S9', 'Xiaomi Pad 6', 'Lenovo Tab P12'],
+  tvs: ['LG OLED evo C3', 'Samsung Neo QLED 4K', 'Sony Bravia X90L', 'TCL QM8', 'Hisense U8K'],
+  cameras: ['Canon EOS R6 Mark II', 'Sony Alpha 7 IV', 'Nikon Z6 III', 'Fujifilm X-T5', 'Panasonic Lumix S5 II', 'GoPro HERO12 Black'],
+  speakers: ['Sonos Era 300', 'JBL Charge 5', 'Marshall Emberton II', 'Bose SoundLink Flex', 'HomePod mini', 'Sonos Era 100'],
+  gaming: ['PlayStation 5 Slim', 'Xbox Series X', 'Nintendo Switch OLED', 'Steam Deck OLED'],
+  home: ['Dyson V15 Detect', 'Philips Airfryer XXL', 'Nespresso Vertuo Next', 'Roborock Q8 Max'],
+}
+
 const NAME_RE = /^[\p{L}][\p{L}\s'’\-]{1,39}$/u
 const cleanName = (s) => String(s || '').replace(/\s+/g, ' ').trim()
 function nameOk(s) {
@@ -159,6 +175,37 @@ export async function handle(req, res) {
       return res.end(buf)
     }
 
+
+    if (p === '/api/category' && req.method === 'GET') {
+      const cat = (url.searchParams.get('cat') || '').toLowerCase()
+      const seeds = CATEGORY_SEEDS[cat]
+      if (!seeds) return json(res, 400, { error: 'unknown category' })
+      const key = `cat:${cat}:v2`
+      const hit = await cacheGet(key).catch(() => null)
+      if (hit) return json(res, 200, { ...hit, cached: true })
+      const host = req.headers['x-forwarded-host'] || req.headers.host
+      const proto = req.headers['x-forwarded-proto'] || 'https'
+      const settled = await Promise.allSettled(
+        seeds.map(async (name) => {
+          const info = await productInfo({ name })
+          const images = (info.images || []).filter(Boolean).slice(0, 4)
+          if (!images.length) return null
+          const abs = host ? images.map((src) => (src.startsWith('/') ? `${proto}://${host}${src}` : src)) : images
+          return {
+            id: `live-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+            name: info.pageTitle || name,
+            brand: (info.source && info.source.brand) || name.split(' ')[0],
+            category: cat,
+            source: (info.source && info.source.url) || '',
+            images: abs,
+          }
+        }),
+      )
+      const items = settled.filter((r) => r.status === 'fulfilled' && r.value).map((r) => r.value)
+      const out = { category: cat, items, count: items.length }
+      if (items.length) await cacheSet(key, out, 21600).catch(() => {})
+      return json(res, 200, out)
+    }
 
     // Live product lookup: the store's engine. Anything the customer types resolves to
     // a real product with images from the brand's own page, and the answer is cached.

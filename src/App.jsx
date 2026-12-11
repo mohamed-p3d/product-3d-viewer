@@ -32,6 +32,7 @@ import HomeGrid from './components/HomeGrid'
 import Gate from './components/Gate'
 import Admin from './components/Admin'
 import Assistant from './components/Assistant'
+import CategoryPage from './components/CategoryPage'
 import { getVisitor, trackView, wishlistCall, localWishlist, saveLocalWishlist, visitorStatus, requestApproval, visitPing, syncPicks } from './lib/visitor'
 import { STARTER, offerFor, FREE_PICKS } from './lib/starter'
 import { OFFICIAL_LINKS } from './lib/officialLinks'
@@ -107,6 +108,7 @@ export default function App() {
     }
   })
   const [choosing, setChoosing] = useState([])
+  const [category, setCategory] = useState(null)
   const [lockP, setLockP] = useState(null)
   const [reqState, setReqState] = useState('')
   const [showAdmin, setShowAdmin] = useState(false)
@@ -459,6 +461,35 @@ export default function App() {
   const recs = STARTER.filter((p) => !viewedIds.includes(p.id) && (!lastCat || p.category === lastCat)).slice(0, 4)
 
   if (!visitor && !adminToken) return <Gate ar={lang === 'ar'} onDone={(v) => setVisitor(v)} />
+
+  const CATS = [
+    { id: 'phones', ar: 'موبايلات', en: 'Phones' },
+    { id: 'laptops', ar: 'لابتوبات', en: 'Laptops' },
+    { id: 'headphones', ar: 'سماعات', en: 'Headphones' },
+    { id: 'watches', ar: 'ساعات', en: 'Watches' },
+    { id: 'tablets', ar: 'تابلت', en: 'Tablets' },
+    { id: 'tvs', ar: 'تلفزيونات', en: 'TVs' },
+    { id: 'cameras', ar: 'كاميرات', en: 'Cameras' },
+    { id: 'speakers', ar: 'سبيكرات', en: 'Speakers' },
+    { id: 'gaming', ar: 'ألعاب', en: 'Gaming' },
+    { id: 'home', ar: 'أجهزة منزلية', en: 'Home' },
+  ]
+
+  if (category) {
+    const c = CATS.find((x) => x.id === category)
+    return (
+      <div className="app-root">
+        <CategoryPage
+          cat={category}
+          label={lang === 'ar' ? c.ar : c.en}
+          ar={lang === 'ar'}
+          onBack={() => setCategory(null)}
+          onPick={openProduct}
+          locked={locked}
+        />
+      </div>
+    )
+  }
 
   if (home) {
     return (

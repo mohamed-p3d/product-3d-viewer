@@ -293,6 +293,10 @@ export default function App() {
           // No usable 3D model for this product: show its official photos as a 360° turntable
           // instead of a dead end. Nothing is generated and no key is involved.
           setError('')
+          // Whatever was on stage before belongs to a different product. Clear it first, so a
+          // mismatched model can never stay on screen when this product has none.
+          setResults([])
+          setActive({ id: `photos-${q}`, name: q, source: 'photos', hue: '#c9a25a' })
           const info = await fetchProductInfo({ name: q, official: OFFICIAL_LINKS[q.toLowerCase().trim()] }).catch(() => null)
           if (id !== reqId.current) return
           const pics = (info?.images || []).filter(Boolean)

@@ -33,6 +33,7 @@ import Gate from './components/Gate'
 import Admin from './components/Admin'
 import Assistant from './components/Assistant'
 import CategoryPage from './components/CategoryPage'
+import { getConfig } from './lib/config'
 import { getVisitor, trackView, wishlistCall, localWishlist, saveLocalWishlist, visitorStatus, requestApproval, visitPing, syncPicks } from './lib/visitor'
 import { STARTER, offerFor, FREE_PICKS } from './lib/starter'
 import { OFFICIAL_LINKS } from './lib/officialLinks'
@@ -109,6 +110,25 @@ export default function App() {
   })
   const [choosing, setChoosing] = useState([])
   const [category, setCategory] = useState(null)
+  // Products the owner adds from the admin panel come from the same API the visitor link reads.
+  const [customProducts, setCustomProducts] = useState([])
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      try {
+        const cfg = await getConfig()
+        const r = await fetch(`${cfg.apiBase}/api/products`)
+        const d = await r.json().catch(() => ({}))
+        if (alive && Array.isArray(d.items)) setCustomProducts(d.items)
+      } catch {
+        /* the built-in shelf still works */
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [])
+  const allProducts = [...customProducts, ...STARTER.filter((p) => !customProducts.some((c) => c.name === p.name))]
   const [lockP, setLockP] = useState(null)
   const [reqState, setReqState] = useState('')
   const [showAdmin, setShowAdmin] = useState(false)
@@ -457,8 +477,8 @@ export default function App() {
     wishlistCall(visitor, has ? 'remove' : 'add', id).catch(() => {})
   }
 
-  const lastCat = (STARTER.find((p) => p.id === viewedIds[viewedIds.length - 1]) || {}).category
-  const recs = STARTER.filter((p) => !viewedIds.includes(p.id) && (!lastCat || p.category === lastCat)).slice(0, 4)
+  const lastCat = (allProducts.find((p) => p.id === viewedIds[viewedIds.length - 1]) || {}).category
+  const recs = allProducts.filter((p) => !viewedIds.includes(p.id) && (!lastCat || p.category === lastCat)).slice(0, 4)
 
   if (!visitor && !adminToken) return <Gate ar={lang === 'ar'} onDone={(v) => setVisitor(v)} />
 
@@ -495,7 +515,7 @@ export default function App() {
     return (
       <div className="app-root" data-build={BUILD_TAG}>
         <HomeGrid
-          items={STARTER}
+          items={allProducts}
           ar={lang === 'ar'}
           visitor={visitor}
           favs={favs}
@@ -555,7 +575,7 @@ export default function App() {
         {adminToken && showAdmin ? <Admin token={adminToken} onClose={() => setShowAdmin(false)} /> : null}
         <Assistant
           ar={lang === 'ar'}
-          catalog={STARTER.map((p) => ({ id: p.id, name: p.name, brand: p.brand, category: p.category }))}
+          catalog={allProducts.map((p) => ({ id: p.id, name: p.name, brand: p.brand, category: p.category }))}
           onPick={(p) => openProduct(p)}
         />
         {choice && (

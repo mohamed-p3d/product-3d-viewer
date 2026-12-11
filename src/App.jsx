@@ -29,6 +29,10 @@ import { HOTSPOTS } from './lib/specs'
 import CompareSheet from './components/CompareSheet'
 import Turntable from './components/Turntable'
 import HomeGrid from './components/HomeGrid'
+import Gate from './components/Gate'
+import Admin from './components/Admin'
+import Assistant from './components/Assistant'
+import { getVisitor, trackView, wishlistCall, localWishlist, saveLocalWishlist } from './lib/visitor'
 import { STARTER } from './lib/starter'
 import { OFFICIAL_LINKS } from './lib/officialLinks'
 import { AutoRotateIcon, CameraIcon, ExpandIcon, InfoIcon, MoonIcon, ResetIcon, ShareIcon, SunIcon } from './components/Icons'
@@ -89,6 +93,9 @@ export default function App() {
   // the customer how they want to see it (3D or 360°), it never guesses.
   const [home, setHome] = useState(() => !new URLSearchParams(window.location.search).get('p'))
   const [choice, setChoice] = useState(null)
+  // Who is visiting, and what they saved. The name is required before the store opens.
+  const [visitor, setVisitor] = useState(() => getVisitor())
+  const [favs, setFavs] = useState(() => localWishlist())
 
   const { progress, active: modelLoading } = useProgress()
   // Capability tier decided at load from WebGL2, GPU string, memory, cores and DPR.
@@ -337,13 +344,71 @@ export default function App() {
     return () => clearTimeout(t0)
   }, [modelLoading, progress >= 100])
 
+  // Private owner page, reachable only through the long link.
+  const adminToken = (() => {
+    try {
+      const m = /#admin=([A-Za-z0-9_-]{8,})/.exec(window.location.hash)
+      return m ? m[1] : ''
+    } catch {
+      return ''
+    }
+  })()
+
+  const viewedIds = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('p3d.viewed') || '[]')
+    } catch {
+      return []
+    }
+  })()
+
+  const openProduct = (p) => {
+    setChoice(p)
+    if (visitor) {
+      trackView(visitor, p.id)
+      try {
+        const next = [...viewedIds.filter((x) => x !== p.id), p.id].slice(-20)
+        localStorage.setItem('p3d.viewed', JSON.stringify(next))
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  const toggleFav = (id) => {
+    const has = favs.includes(id)
+    const next = has ? favs.filter((x) => x !== id) : [...favs, id]
+    setFavs(next)
+    saveLocalWishlist(next)
+    wishlistCall(visitor, has ? 'remove' : 'add', id).catch(() => {})
+  }
+
+  const lastCat = (STARTER.find((p) => p.id === viewedIds[viewedIds.length - 1]) || {}).category
+  const recs = STARTER.filter((p) => !viewedIds.includes(p.id) && (!lastCat || p.category === lastCat)).slice(0, 4)
+
+  if (adminToken) return <Admin token={adminToken} />
+  if (!visitor) return <Gate ar={lang === 'ar'} onDone={(v) => setVisitor(v)} />
+
   if (home) {
     return (
       <div className="app-root">
         <div className="credit-row" style={{ position: 'absolute', top: 'max(0.75rem,env(safe-area-inset-top))', insetInline: 0, zIndex: 5 }}>
           <span className="credit-line">Created by Mohamed Mostafa</span>
         </div>
-        <HomeGrid items={STARTER} ar={lang === 'ar'} onPick={(p) => setChoice(p)} />
+        <HomeGrid
+          items={STARTER}
+          ar={lang === 'ar'}
+          visitor={visitor}
+          favs={favs}
+          onFav={toggleFav}
+          recs={recs}
+          onPick={openProduct}
+        />
+        <Assistant
+          ar={lang === 'ar'}
+          catalog={STARTER.map((p) => ({ id: p.id, name: p.name, brand: p.brand, category: p.category }))}
+          onPick={(p) => openProduct(p)}
+        />
         {choice && (
           <div className="choice-backdrop" onClick={() => setChoice(null)}>
             <div className="choice-card" onClick={(e) => e.stopPropagation()}>

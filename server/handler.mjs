@@ -1,9 +1,29 @@
 import { URL } from 'node:url'
+import { timingSafeEqual as tse } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { searchSketchfab, downloadGlb, hasSketchfab } from './sketchfab.mjs'
 import { startGeneration, pollGeneration, hasGenerator } from './meshy.mjs'
 import { getCached, putCached, cacheKey } from './store.mjs'
 import { productInfo, imageFile, streamImage } from './productinfo.mjs'
+import { createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore } from './visitors.mjs'
+import { ask as askAssistant, hasAssistant } from './assistant.mjs'
+
+// A visitor name is letters (Arabic or Latin) plus spaces, hyphens and apostrophes.
+// No digits, no single-character names.
+const timingSafeEqual = (a, b) => {
+  try {
+    return tse(Buffer.from(a), Buffer.from(b))
+  } catch {
+    return false
+  }
+}
+
+const NAME_RE = /^[\p{L}][\p{L}\s'’\-]{1,39}$/u
+const cleanName = (s) => String(s || '').replace(/\s+/g, ' ').trim()
+function nameOk(s) {
+  const v = cleanName(s)
+  return v.length >= 2 && v.length <= 40 && NAME_RE.test(v) && !/[0-9٠-٩]/.test(v)
+}
 
 const ORIGIN = process.env.ALLOW_ORIGIN || '*'
 const cors = {
@@ -33,7 +53,58 @@ export async function handle(req, res) {
 
   try {
     if (p === '/api/health') {
-      return json(res, 200, { ok: true, sketchfab: hasSketchfab(), generator: hasGenerator(), cacheKey: cacheKey('probe') })
+      return json(res, 200, { ok: true, sketchfab: hasSketchfab(), generator: hasGenerator(), store: hasStore(), assistant: hasAssistant(), cacheKey: cacheKey('probe') })
+    }
+
+    // ---- visitors, wishlist, admin ----
+    if (p === '/api/visitor' && req.method === 'POST') {
+      const body = await readBody(req)
+      if (!nameOk(body.first) || !nameOk(body.last)) {
+        return json(res, 400, { error: 'name_invalid', field: !nameOk(body.first) ? 'first' : 'last' })
+      }
+      const rec = await createVisitor({ first: cleanName(body.first), last: cleanName(body.last), device: body.device })
+      return json(res, 200, { id: rec.id, first: rec.first, last: rec.last })
+    }
+
+    if (p === '/api/visitor' && req.method === 'GET') {
+      const rec = await getVisitor(url.searchParams.get('id'))
+      if (!rec) return json(res, 404, { error: 'unknown visitor' })
+      return json(res, 200, { id: rec.id, first: rec.first, last: rec.last })
+    }
+
+    if (p === '/api/view' && req.method === 'POST') {
+      const body = await readBody(req)
+      await recordView(body.visitorId, body.productId)
+      return json(res, 200, { ok: true })
+    }
+
+    if (p === '/api/wishlist' && req.method === 'POST') {
+      const body = await readBody(req)
+      const out = await wishlist(body.visitorId, body.action || 'list', body.productId)
+      if (out.error) return json(res, 400, out)
+      return json(res, 200, out)
+    }
+
+    if (p === '/api/admin' && req.method === 'GET') {
+      const key = url.searchParams.get('key') || ''
+      const expected = process.env.ADMIN_TOKEN || ''
+      if (!expected || key.length !== expected.length || !timingSafeEqual(key, expected)) {
+        return json(res, 401, { error: 'not allowed' })
+      }
+      const out = await listVisitors(300)
+      return json(res, 200, out)
+    }
+
+    if (p === '/api/assistant' && req.method === 'POST') {
+      const body = await readBody(req)
+      const out = await askAssistant({
+        message: body.message,
+        history: Array.isArray(body.history) ? body.history : [],
+        catalog: Array.isArray(body.catalog) ? body.catalog.slice(0, 40) : [],
+        lang: body.lang === 'en' ? 'en' : 'ar',
+      })
+      if (out.error) return json(res, 502, out)
+      return json(res, 200, out)
     }
 
     if (p === '/api/search' && req.method === 'GET') {
@@ -120,4 +191,4 @@ export async function handle(req, res) {
 
 }
 
-export { hasSketchfab, hasGenerator }
+export { hasSketchfab, hasGenerator, hasStore, hasAssistant }

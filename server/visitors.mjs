@@ -1,0 +1,120 @@
+// Visitor book + wishlist + view counters, on Upstash Redis (REST, no client library).
+// Everything here runs server-side: the browser never sees the Redis token.
+const BASE = process.env.UPSTASH_REDIS_REST_URL || ''
+const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || ''
+
+export function hasStore() {
+  return Boolean(BASE && TOKEN)
+}
+
+async function call(path, body) {
+  if (!hasStore()) throw new Error('visitor store is not configured')
+  const r = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!r.ok) throw new Error(`redis ${r.status}`)
+  return r.json()
+}
+
+async function cmd(...args) {
+  const out = await call('', args)
+  return out.result
+}
+
+async function pipeline(cmds) {
+  if (!cmds.length) return []
+  const out = await call('/pipeline', cmds)
+  return out.map((x) => x.result)
+}
+
+const clean = (s, max) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, max)
+
+function newId() {
+  const bytes = new Uint8Array(9)
+  crypto.getRandomValues(bytes)
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+export async function createVisitor({ first, last, device }) {
+  const id = newId()
+  const now = Date.now()
+  const rec = {
+    id,
+    first: clean(first, 40),
+    last: clean(last, 40),
+    ts: now,
+    device: {
+      ua: clean(device?.ua, 220),
+      platform: clean(device?.platform, 60),
+      lang: clean(device?.lang, 20),
+      screen: clean(device?.screen, 20),
+      tz: clean(device?.tz, 60),
+      touch: Boolean(device?.touch),
+    },
+  }
+  await pipeline([
+    ['SET', `visitor:${id}`, JSON.stringify(rec)],
+    ['ZADD', 'visitors', String(now), id],
+    ['INCR', 'visitors:count'],
+  ])
+  return rec
+}
+
+export async function getVisitor(id) {
+  if (!/^[a-f0-9]{10,32}$/.test(String(id || ''))) return null
+  const raw = await cmd('GET', `visitor:${id}`)
+  if (!raw) return null
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
+
+export async function recordView(visitorId, productId) {
+  const pid = clean(productId, 80)
+  if (!pid) return null
+  const cmds = [['ZINCRBY', 'products:views', '1', pid]]
+  const v = await getVisitor(visitorId)
+  if (v) cmds.push(['HINCRBY', `views:${v.id}`, pid, '1'])
+  await pipeline(cmds)
+  return { ok: true }
+}
+
+export async function wishlist(visitorId, action, productId) {
+  const v = await getVisitor(visitorId)
+  if (!v) return { error: 'unknown visitor' }
+  const pid = clean(productId, 80)
+  const key = `wishlist:${v.id}`
+  if (action === 'add' && pid) await cmd('SADD', key, pid)
+  if (action === 'remove' && pid) await cmd('SREM', key, pid)
+  const items = (await cmd('SMEMBERS', key)) || []
+  return { items }
+}
+
+export async function listVisitors(limit = 200) {
+  const ids = (await cmd('ZREVRANGE', 'visitors', '0', String(limit - 1))) || []
+  if (!ids.length) return { visitors: [], total: 0 }
+  const total = (await cmd('GET', 'visitors:count')) || ids.length
+  const recs = await pipeline(ids.map((id) => ['GET', `visitor:${id}`]))
+  const viewSets = await pipeline(ids.map((id) => ['HGETALL', `views:${id}`]))
+  const visitors = ids.map((id, i) => {
+    let rec = null
+    try {
+      rec = JSON.parse(recs[i])
+    } catch {
+      rec = null
+    }
+    const flat = viewSets[i] || []
+    const views = {}
+    for (let k = 0; k < flat.length; k += 2) views[flat[k]] = Number(flat[k + 1])
+    const viewedCount = Object.values(views).reduce((a, b) => a + b, 0)
+    return { ...(rec || { id }), views, viewedCount, distinctProducts: Object.keys(views).length }
+  })
+  const top = (await cmd('ZREVRANGE', 'products:views', '0', '9', 'WITHSCORES')) || []
+  const topProducts = []
+  for (let k = 0; k < top.length; k += 2) topProducts.push({ id: top[k], views: Number(top[k + 1]) })
+  return { visitors, total: Number(total), topProducts }
+}

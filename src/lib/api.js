@@ -38,11 +38,21 @@ export async function generateModel(query) {
   return out
 }
 
+function urlKey(url) {
+  let h = 0
+  for (let i = 0; i < url.length; i += 1) h = (h * 31 + url.charCodeAt(i)) | 0
+  return Math.abs(h).toString(36)
+}
+
 export async function fetchProductInfo(product) {
   const cfg = await getConfig()
   if (!cfg.apiBase) return null
   const params = new URLSearchParams({ name: product.name, brand: product.brand || '' })
-  if (product.official) params.set('url', product.official)
+  if (product.official) {
+    params.set('url', product.official)
+    // Same product name can resolve to different pages; keep their cached results apart.
+    params.set('name', `${product.name} ${urlKey(product.official)}`)
+  }
   const r = await fetch(`${cfg.apiBase}/api/product-info?${params}`)
   if (!r.ok) throw new Error(`Product info failed (${r.status})`)
   return r.json()

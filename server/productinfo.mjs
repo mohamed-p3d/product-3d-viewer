@@ -199,6 +199,10 @@ async function studioScore(url) {
       return 0
     }
     if (!w || !h) return 0
+    // Icons, nav thumbnails and wide banners are not product shots.
+    if (w < 400 || h < 400) return 0
+    const aspect = w / h
+    if (aspect < 0.55 || aspect > 1.8) return 0
     const border = []
     const stepX = Math.max(1, Math.floor(w / 60))
     const stepY = Math.max(1, Math.floor(h / 60))
@@ -304,7 +308,8 @@ function galleryFrom(product, html, pageUrl) {
     else if (abs.startsWith('/')) { try { abs = new URL(abs, pageUrl).toString() } catch { return } }
     if (!/^https?:/.test(abs)) return
     if (/\.(svg|gif)(\?|$)/i.test(abs)) return
-    if (/sprite|favicon|icon[-_/]|logo|placeholder|1x1|pixel/i.test(abs)) return
+    if (/sprite|favicon|icon[-_/]|logo|placeholder|1x1|pixel|echo\.png|tracking|beacon/i.test(abs)) return
+    if (/[?&](?:wid|hei)=1(?:&|$)/.test(abs)) return
     if (!urls.includes(abs)) urls.push(abs)
   }
   const imgs = product?.image

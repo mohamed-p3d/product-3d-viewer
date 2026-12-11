@@ -1,0 +1,33 @@
+{
+  "samsung-galaxy-s24": {
+    "name": "Shop Our Premium Smartphones",
+    "brand": "Samsung",
+    "source": {
+      "url": "https://www.samsung.com/us/smartphones/galaxy-s24/",
+      "type": "official"
+    },
+    "images": [
+      "/api/img/fadb23ad627e94ce.png"
+    ],
+    "price": null,
+    "colors": [],
+    "specs": [],
+    "note": null
+  },
+  "apple-airpods-pro": {
+    "name": "AirPods Pro",
+    "pageTitle": "AirPods Pro 3",
+    "brand": "Apple",
+    "source": {
+      "url": "https://www.apple.com/airpods-pro/",
+      "type": "official"
+    },
+    "images": [
+      "/api/img/fdafa14530248ef6.png"
+    ],
+    "price": null,
+    "colors": [],
+    "specs": [],
+    "note": null
+  }
+}

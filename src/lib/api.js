@@ -31,4 +31,14 @@ export async function generateModel(query) {
   return r.json()
 }
 
+export async function fetchProductInfo(product) {
+  const cfg = await getConfig()
+  if (!cfg.apiBase) return null
+  const params = new URLSearchParams({ name: product.name, brand: product.brand || '' })
+  if (product.official) params.set('url', product.official)
+  const r = await fetch(`${cfg.apiBase}/api/product-info?${params}`)
+  if (!r.ok) throw new Error(`Product info failed (${r.status})`)
+  return r.json()
+}
+
 export { CATALOG }

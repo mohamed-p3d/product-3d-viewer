@@ -1,0 +1,276 @@
+// Product info from official brand pages, with a documented fallback.
+// Nothing here invents facts: every field records the URL it was read from.
+import { createHash } from 'node:crypto'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+
+const DIR = process.env.INFO_DIR || process.env.MODEL_DIR || './data'
+const IMG_DIR = path.join(DIR, 'img')
+const IDX = path.join(DIR, 'product-info.json')
+
+const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+
+// Brand -> the domain we are allowed to call "official" for that brand.
+const BRAND_SITE = {
+  apple: 'apple.com',
+  sony: 'sony.com',
+  samsung: 'samsung.com',
+  jbl: 'jbl.com',
+  google: 'store.google.com',
+  bose: 'bose.com',
+  dji: 'dji.com',
+  microsoft: 'microsoft.com',
+  nintendo: 'nintendo.com',
+  dyson: 'dyson.com',
+}
+
+// Named colours rendered as swatches. The names come from the source; the hex is
+// our visual approximation of that name, never a claim about the product.
+const COLOR_HEX = {
+  midnight: '#1d1d29', starlight: '#e6e0d4', blue: '#3d5a80', pink: '#e8b4bc',
+  purple: '#8b7bb8', orange: '#e08a4a', red: '#c0392b', green: '#3f7d5c',
+  silver: '#c8ccd0', 'space gray': '#6e6e73', 'space grey': '#6e6e73', graphite: '#4a4a4c',
+  gold: '#d4af7a', black: '#1a1a1a', white: '#f4f4f4', titanium: '#b8b0a6',
+  'natural titanium': '#b8b0a6', 'blue titanium': '#3d4a5c', 'white titanium': '#e8e6e1',
+  'black titanium': '#3a3a3c', 'desert titanium': '#c2a887', gray: '#8b8b8d', grey: '#8b8b8d',
+  platinum: '#d7d7d2', 'platinum silver': '#d7d7d2', 'midnight blue': '#243a5e',
+  'smokey pink': '#d8a0a8', lavender: '#c3b1e1', yellow: '#f0d264', teal: '#3aa6a0',
+  cream: '#efe6d2', navy: '#1f2a44', coral: '#f0806a', mint: '#a8d5c2',
+}
+
+async function readIndex() {
+  try { return JSON.parse(await readFile(IDX, 'utf8')) } catch { return {} }
+}
+async function writeIndex(idx) {
+  await mkdir(DIR, { recursive: true })
+  await writeFile(IDX, JSON.stringify(idx, null, 2))
+}
+
+export function infoKey(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}
+
+async function fetchPage(url) {
+  const r = await fetch(url, {
+    headers: {
+      'user-agent': UA,
+      accept: 'text/html,application/xhtml+xml',
+      'accept-language': 'en-US,en;q=0.9',
+    },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(15000),
+  })
+  if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  return await r.text()
+}
+
+// Find the official product page with DuckDuckGo's HTML endpoint, restricted to the brand domain.
+async function findOfficialPage(name, brand) {
+  const domain = BRAND_SITE[String(brand || '').toLowerCase()]
+  if (!domain) return null
+  const q = encodeURIComponent(`${name} site:${domain}`)
+  try {
+    const html = await fetchPage(`https://html.duckduckgo.com/html/?q=${q}`)
+    const hits = [...html.matchAll(/href="([^"]*uddg=[^"]+)"/g)].map((m) => {
+      try { return decodeURIComponent(new URL(m[1], 'https://duckduckgo.com').searchParams.get('uddg') || '') } catch { return '' }
+    })
+    const official = hits.find((u) => u.includes(domain) && !/\/support\/|\/help\/|\.pdf$/.test(u))
+    return official || null
+  } catch {
+    return null
+  }
+}
+
+function meta(html, prop) {
+  const patterns = [
+    new RegExp(`<meta[^>]+property=["']${prop}["'][^>]+content=["']([^"']+)["']`, 'i'),
+    new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+property=["']${prop}["']`, 'i'),
+    new RegExp(`<meta[^>]+name=["']${prop}["'][^>]+content=["']([^"']+)["']`, 'i'),
+  ]
+  for (const p of patterns) {
+    const m = html.match(p)
+    if (m) return m[1]
+  }
+  return null
+}
+
+function jsonLdBlocks(html) {
+  const out = []
+  for (const m of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const parsed = JSON.parse(m[1].trim())
+      const list = Array.isArray(parsed) ? parsed : (parsed['@graph'] || [parsed])
+      for (const item of list) if (item && typeof item === 'object') out.push(item)
+    } catch { /* ignore malformed blocks */ }
+  }
+  return out
+}
+
+function findProduct(blocks) {
+  const wanted = ['product', 'productgroup']
+  // Only a real Product/ProductGroup block may supply a price or a name; a page-level
+  // ItemList or CollectionPage can carry prices for other products.
+  return blocks.find((b) => wanted.includes(String(b['@type'] || '').toLowerCase())) || null
+}
+
+function colorsFrom(text, product) {
+  const names = new Set()
+  const add = (v) => {
+    if (!v) return
+    String(v).split(/[,/|]/).map((s) => s.trim().toLowerCase()).filter(Boolean).forEach((s) => names.add(s))
+  }
+  // Only structured colour fields: scanning page text picks up unrelated words.
+  add(product?.color)
+  for (const v of product?.hasVariant || []) add(v?.color)
+  for (const v of product?.offers || []) add(v?.color)
+  return [...names].slice(0, 8).map((n) => ({ name: n, hex: COLOR_HEX[n] || null }))
+}
+
+async function cacheImage(url, referer) {
+  try {
+    const r = await fetch(url, { headers: { 'user-agent': UA, referer, accept: 'image/*' }, signal: AbortSignal.timeout(15000) })
+    if (!r.ok) return null
+    const type = r.headers.get('content-type') || 'image/jpeg'
+    if (!type.startsWith('image/')) return null
+    const buf = Buffer.from(await r.arrayBuffer())
+    if (buf.length < 2000) return null
+    const ext = type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : 'jpg'
+    const hash = createHash('sha1').update(buf).digest('hex').slice(0, 16)
+    await mkdir(IMG_DIR, { recursive: true })
+    await writeFile(path.join(IMG_DIR, `${hash}.${ext}`), buf)
+    return { key: `${hash}.${ext}`, bytes: buf.length }
+  } catch {
+    return null
+  }
+}
+
+export async function imageFile(key) {
+  if (!/^[a-f0-9]{16}\.(png|jpg|webp)$/.test(key)) return null
+  try {
+    const buf = await readFile(path.join(IMG_DIR, key))
+    const type = key.endsWith('.png') ? 'image/png' : key.endsWith('.webp') ? 'image/webp' : 'image/jpeg'
+    return { buf, type }
+  } catch {
+    return null
+  }
+}
+
+function priceFrom(product, html) {
+  const offer = Array.isArray(product?.offers) ? product.offers[0] : product?.offers
+  const amount = offer?.price ?? offer?.lowPrice ?? null
+  const currency = offer?.priceCurrency || null
+  if (amount && currency) return { amount: Number(amount), currency }
+  return null
+}
+
+function galleryFrom(product, html) {
+  const urls = []
+  const push = (u) => { if (u && /^https?:/.test(u) && !urls.includes(u)) urls.push(u) }
+  const imgs = product?.image
+  if (Array.isArray(imgs)) imgs.forEach(push)
+  else push(imgs)
+  for (const m of html.matchAll(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/gi)) push(m[1])
+  return urls.slice(0, 6)
+}
+
+// Wikipedia fallback: used when the brand page blocks us or has no usable data.
+async function wikipedia(name) {
+  try {
+    const q = encodeURIComponent(name)
+    const r = await fetch(`https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages|extracts&piprop=original&exintro=1&explaintext=1&generator=search&gsrlimit=1&gsrsearch=${q}`, {
+      headers: { 'user-agent': UA },
+      signal: AbortSignal.timeout(12000),
+    })
+    if (!r.ok) return null
+    const data = await r.json()
+    const page = Object.values(data?.query?.pages || {})[0]
+    if (!page) return null
+    return {
+      title: page.title,
+      url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(page.title).replace(/ /g, '_'))}`,
+      image: page?.original?.source || null,
+      extract: (page.extract || '').slice(0, 600),
+    }
+  } catch {
+    return null
+  }
+}
+
+export async function productInfo({ name, brand, url }) {
+  const key = infoKey(`${brand || ''} ${name}`)
+  const idx = await readIndex()
+  if (idx[key]) return { ...idx[key], cached: true }
+
+  const officialUrl = (url && /^https?:\/\//.test(url) ? url : null) || (await findOfficialPage(name, brand))
+  let result = null
+
+  if (officialUrl) {
+    try {
+      const html = await fetchPage(officialUrl)
+      const blocks = jsonLdBlocks(html)
+      const product = findProduct(blocks)
+      const title = meta(html, 'og:title') || product?.name || name
+      const images = galleryFrom(product, html)
+      const cachedImgs = []
+      for (const u of images) {
+        const c = await cacheImage(u, officialUrl)
+        const local = c ? `/api/img/${c.key}` : null
+        if (local && !cachedImgs.includes(local)) cachedImgs.push(local)
+        if (cachedImgs.length >= 4) break
+      }
+      result = {
+        name,
+        pageTitle: String(title).split(/[|–-]/)[0].trim() || null,
+        brand: product?.brand?.name || brand || null,
+        source: { url: officialUrl, type: 'official' },
+        images: cachedImgs,
+        price: priceFrom(product, html),
+        colors: colorsFrom(html, product),
+        specs: [],
+        note: cachedImgs.length ? null : 'Official page reached but no usable images were found.',
+      }
+    } catch (e) {
+      result = null
+    }
+  }
+
+  if (!result || (!result.images.length && !result.price)) {
+    const wiki = await wikipedia(`${brand || ''} ${name}`.trim())
+    if (wiki) {
+      const images = []
+      if (wiki.image) {
+        const c = await cacheImage(wiki.image, wiki.url)
+        if (c) images.push(`/api/img/${c.key}`)
+      }
+      result = {
+        name,
+        pageTitle: wiki.title || null,
+        brand: brand || null,
+        source: { url: wiki.url, type: 'wikipedia' },
+        images,
+        price: result?.price || null,
+        colors: result?.colors?.length ? result.colors : [],
+        specs: [],
+        note: 'The brand page could not be read directly, so this comes from Wikipedia.',
+        extract: wiki.extract || null,
+      }
+    }
+  }
+
+  if (!result) {
+    result = {
+      name,
+      brand: brand || null,
+      source: null,
+      images: [],
+      price: null,
+      colors: [],
+      specs: [],
+      note: 'No official source could be read for this product yet.',
+    }
+  }
+
+  idx[key] = result
+  await writeIndex(idx)
+  return result
+}

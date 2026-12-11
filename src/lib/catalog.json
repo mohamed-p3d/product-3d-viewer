@@ -22,7 +22,8 @@
       "إيربودز",
       "لاسلكي"
     ],
-    "mb": 9.2
+    "mb": 9.2,
+    "official": "https://www.apple.com/airpods-pro/"
   },
   {
     "id": "sony-wh1000xm5",
@@ -46,7 +47,8 @@
       "سماعة",
       "هيدفون"
     ],
-    "mb": 2.2
+    "mb": 2.2,
+    "official": "https://electronics.sony.com/audio/headphones/headband/p/wh1000xm5-b"
   },
   {
     "id": "iphone-15-pro",
@@ -69,7 +71,8 @@
       "موبايل",
       "هاتف"
     ],
-    "mb": 9.2
+    "mb": 9.2,
+    "official": "https://www.apple.com/iphone-15-pro/"
   },
   {
     "id": "apple-watch-ultra",
@@ -91,7 +94,8 @@
       "wearable",
       "ساعة"
     ],
-    "mb": 5
+    "mb": 5,
+    "official": "https://www.apple.com/apple-watch-ultra/"
   },
   {
     "id": "macbook-pro",
@@ -114,7 +118,8 @@
       "لابتوب",
       "كمبيوتر"
     ],
-    "mb": 22.4
+    "mb": 22.4,
+    "official": "https://www.apple.com/macbook-pro/"
   },
   {
     "id": "jbl-speaker",
@@ -162,7 +167,8 @@
       "يد",
       "دراع"
     ],
-    "mb": 13.9
+    "mb": 13.9,
+    "official": "https://www.playstation.com/en-us/accessories/dualsense-wireless-controller/"
   },
   {
     "id": "ipad-pro",
@@ -184,7 +190,8 @@
       "تابلت",
       "ايباد"
     ],
-    "mb": 3.9
+    "mb": 3.9,
+    "official": "https://www.apple.com/ipad-pro/"
   },
   {
     "id": "airpods-max",
@@ -206,7 +213,8 @@
       "headphones",
       "سماعة"
     ],
-    "mb": 8.3
+    "mb": 8.3,
+    "official": "https://www.apple.com/airpods-max/"
   },
   {
     "id": "galaxy-s24",
@@ -229,6 +237,7 @@
       "سامسونج",
       "موبايل"
     ],
-    "mb": 0.8
+    "mb": 0.8,
+    "official": "https://www.samsung.com/us/smartphones/galaxy-s24/"
   }
 ]

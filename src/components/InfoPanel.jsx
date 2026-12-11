@@ -1,8 +1,25 @@
 import { AnimatePresence, motion } from 'framer-motion'
+import { useEffect, useState } from 'react'
 import { SPECS } from '../lib/specs'
+import { fetchProductInfo } from '../lib/api'
 
 export default function InfoPanel({ open, product, onClose, t }) {
   const spec = SPECS[product.id]
+  const [info, setInfo] = useState(null)
+  const [infoState, setInfoState] = useState('idle')
+
+  useEffect(() => {
+    let alive = true
+    if (!open || !product?.id) return undefined
+    setInfo(null)
+    setInfoState('loading')
+    fetchProductInfo(product)
+      .then((data) => { if (alive) { setInfo(data); setInfoState(data ? 'ready' : 'offline') } })
+      .catch(() => { if (alive) setInfoState('offline') })
+    return () => { alive = false }
+  }, [open, product?.id])
+
+  const colors = spec?.colors?.length ? spec.colors : (info?.colors || [])
   return (
     <AnimatePresence>
       {open && (
@@ -24,19 +41,33 @@ export default function InfoPanel({ open, product, onClose, t }) {
               </button>
             </div>
 
-            {product.thumb && (
+            {info?.images?.length ? (
+              <div className="mt-3">
+                <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1">
+                  {info.images.map((src) => (
+                    <img key={src} src={src} alt={product.name}
+                      className="h-36 w-[62%] shrink-0 snap-center rounded-2xl bg-white object-contain p-2 dark:bg-white/5" />
+                  ))}
+                </div>
+                {info.price && (
+                  <p className="mt-2 text-[13px] font-semibold">
+                    {info.price.currency === 'USD' ? '$' : ''}{info.price.amount.toLocaleString()}{info.price.currency !== 'USD' ? ` ${info.price.currency}` : ''}
+                  </p>
+                )}
+              </div>
+            ) : product.thumb ? (
               <div className="mt-3 overflow-hidden rounded-2xl">
                 <img src={product.thumb} alt={product.name} className="h-36 w-full object-cover" />
               </div>
-            )}
+            ) : null}
 
-            {spec?.colors && (
+            {colors.length > 0 && (
               <div className="mt-4">
                 <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">{t.colors}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {spec.colors.map((c) => (
+                  {colors.map((c) => (
                     <span key={c.name} className="flex items-center gap-1.5 rounded-full border border-black/10 px-2 py-1 text-[10px] font-medium dark:border-white/15">
-                      <span className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ background: c.hex }} />
+                      <span className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ background: c.hex || 'transparent', border: c.hex ? undefined : '1px dashed #94a3b8' }} />
                       {c.name}
                     </span>
                   ))}
@@ -63,6 +94,19 @@ export default function InfoPanel({ open, product, onClose, t }) {
               <p className="mt-4 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                 No verified spec sheet for this product yet. The panel only shows facts we can source.
               </p>
+            )}
+
+            {info?.source && (
+              <p className="mt-3 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
+                {info.source.type === 'official' ? t.officialSource : t.alternateSource}{' '}
+                <a href={info.source.url} target="_blank" rel="noreferrer" className="font-medium text-indigo-600 underline underline-offset-2 dark:text-indigo-400">
+                  {info.source.url.replace('https://', '')}
+                </a>
+                {info.note ? ` · ${info.note}` : ''}
+              </p>
+            )}
+            {infoState === 'loading' && (
+              <p className="mt-3 text-[10px] text-slate-400 dark:text-slate-500">{t.loadingInfo}</p>
             )}
 
             <div className="mt-4 rounded-2xl bg-black/[0.04] p-3 text-[10px] leading-relaxed text-slate-500 dark:bg-white/[0.06] dark:text-slate-400">

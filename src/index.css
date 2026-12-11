@@ -244,8 +244,9 @@ canvas { display: block; }
 .pick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .pick-card{position:relative;display:flex;flex-direction:column;gap:6px;padding:7px;border-radius:14px;background:#0f1218;border:1px solid rgba(255,255,255,.08);text-align:start}
 .pick-card.on{border-color:#c9a25a;box-shadow:0 0 0 2px rgba(201,162,90,.25)}
-.pick-shot{display:block;border-radius:10px;background:#fff;overflow:hidden}
-.pick-shot img{width:100%;height:66px;object-fit:contain;padding:4px}
+.pick-shot{display:block;border-radius:10px;background:#fff;overflow:hidden;aspect-ratio:1/1}
+.pick-shot img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}
+.pick-name{font-size:11px;line-height:1.35;font-weight:600;color:#e6eaf1;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pick-name{font-size:9.5px;line-height:1.3;color:#cbd2dd}
 .pick-tick{position:absolute;top:5px;inset-inline-end:6px;width:18px;height:18px;border-radius:999px;background:#c9a25a;color:#151007;font-size:11px;font-weight:700;display:grid;place-items:center}
 .pick-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}

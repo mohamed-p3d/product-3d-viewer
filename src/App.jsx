@@ -658,7 +658,7 @@ export default function App() {
         )}
       </div>
 
-      {(modelLoading || !ready) && !turntable && (
+      {(modelLoading || !ready) && !turntable && active.source !== 'photos' && (
         <LoadOverlay progress={progress} hue={active.hue} name={active.name} onReady={() => setReady(true)} />
       )}
 

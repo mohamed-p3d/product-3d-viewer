@@ -782,7 +782,7 @@ export default function App() {
         )}
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-[344px] z-20 flex justify-center px-6">
+      <div className={`pointer-events-none absolute inset-x-0 bottom-[300px] z-20 ${noModel ? 'hidden' : 'flex'} justify-center px-6`}>
         <div className="glass flex max-w-[300px] flex-col items-center gap-1 rounded-2xl px-3.5 py-2 text-center">
           <p className="text-[8px] font-semibold uppercase tracking-[0.26em] text-slate-500 dark:text-slate-400">{t.nowViewing}</p>
           <p className="max-w-[260px] truncate text-[15px] font-semibold leading-tight tracking-tight">{active.name}</p>
@@ -808,7 +808,7 @@ export default function App() {
       </div>
 
       {turntable && (
-        <div className="absolute inset-x-3 bottom-[262px] z-20">
+        <div className="absolute inset-x-3 bottom-[214px] z-20">
           <div className="glass mx-auto flex max-w-md flex-col gap-1.5 overflow-hidden rounded-2xl px-3 py-2">
             <div className="flex items-center gap-2">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[9px] font-bold text-white">360</span>
@@ -840,7 +840,7 @@ export default function App() {
       )}
 
       {(spin || stalled) && (
-        <div className="absolute inset-x-3 bottom-[262px] z-20">
+        <div className="absolute inset-x-3 bottom-[214px] z-20">
           <div className="glass mx-auto flex max-w-md items-start gap-2 overflow-hidden rounded-2xl px-3 py-2">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[9px] font-bold text-white">360</span>
             <div className="min-w-0 flex-1 leading-tight">

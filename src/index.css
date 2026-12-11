@@ -69,7 +69,7 @@ canvas { display: block; }
 @media (prefers-reduced-motion: reduce){.credit-line{animation:none}}
 
 /* Photo 360°: photos sit on a light product plate so a white studio background looks intentional. */
-.tt-stage{position:absolute;inset:0;overflow:hidden;display:grid;place-items:center;align-content:center;gap:14px}
+.tt-stage{position:absolute;inset:0;overflow:hidden;display:grid;place-items:center;align-content:center;gap:14px;padding-bottom:210px}
 .tt-plate{position:relative;width:80%;max-width:420px;aspect-ratio:1;border-radius:30px;overflow:hidden;background:radial-gradient(120% 110% at 50% 0%,#ffffff 0%,#eef1f6 58%,#dfe4ec 100%);box-shadow:0 26px 60px rgba(0,0,0,.55),inset 0 2px 0 rgba(255,255,255,.95)}
 .tt-frame{position:absolute;inset:0;display:grid;place-items:center;opacity:0;transition:opacity 1000ms cubic-bezier(.4,0,.2,1)}
 .tt-frame.on{opacity:1}

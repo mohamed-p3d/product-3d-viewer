@@ -242,8 +242,11 @@ export const STARTER = [
 
 export const CATEGORIES = ['phones','laptops','headphones','watches','tablets','tvs','speakers']
 // The five products offered to a new visitor, in catalogue order (rotates with OFFER_SEED).
-export function offerFor(seed = 0) {
-  const n = STARTER.length
+// The five offered products come from the live catalogue, never from the shipped
+// starter shelf, so a product the owner deleted can't come back as an offer.
+export function offerFor(seed = 0, catalogue = STARTER) {
+  const list = Array.isArray(catalogue) && catalogue.length ? catalogue : STARTER
+  const n = list.length
   const start = ((seed % n) + n) % n
-  return Array.from({ length: Math.min(OFFER_SIZE, n) }, (_, i) => STARTER[(start + i) % n])
+  return Array.from({ length: Math.min(OFFER_SIZE, n) }, (_, i) => list[(start + i) % n])
 }

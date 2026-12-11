@@ -534,7 +534,7 @@ export default function App() {
           onPick={openProduct}
           cats={CATS.map((c) => ({ id: c.id, label: lang === 'ar' ? c.ar : c.en }))}
           onCategory={(id) => setCategory(id)}
-          offer={offerFor(0)}
+          offer={offerFor(0, allProducts)}
           picking={needsPick}
           chosen={choosing}
           onChoose={(id) =>

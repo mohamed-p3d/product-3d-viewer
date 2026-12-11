@@ -29,5 +29,35 @@
     "colors": [],
     "specs": [],
     "note": null
+  },
+  "kindle-paperwhite": {
+    "name": "kindle paperwhite",
+    "brand": null,
+    "source": null,
+    "images": [],
+    "price": null,
+    "colors": [],
+    "specs": [],
+    "note": "No official source could be read for this product yet."
+  },
+  "nintendo-nintendo-switch-oled-dock": {
+    "name": "nintendo switch oled dock",
+    "brand": "nintendo",
+    "source": null,
+    "images": [],
+    "price": null,
+    "colors": [],
+    "specs": [],
+    "note": "No official source could be read for this product yet."
+  },
+  "apple-iphone-15-pro": {
+    "name": "iphone 15 pro",
+    "brand": "apple",
+    "source": null,
+    "images": [],
+    "price": null,
+    "colors": [],
+    "specs": [],
+    "note": "No official source could be read for this product yet."
   }
 }

@@ -27,8 +27,9 @@ import InfoPanel from './components/InfoPanel'
 import HotspotCard from './components/HotspotCard'
 import { HOTSPOTS } from './lib/specs'
 import CompareSheet from './components/CompareSheet'
+import Turntable from './components/Turntable'
 import { AutoRotateIcon, CameraIcon, ExpandIcon, InfoIcon, MoonIcon, ResetIcon, ShareIcon, SunIcon } from './components/Icons'
-import { searchModels } from './lib/api'
+import { searchModels, fetchProductInfo } from './lib/api'
 import { LIGHTING_LIST } from './lib/lighting'
 import { STRINGS, detectLang } from './lib/i18n'
 import { CATALOG } from './lib/catalog'
@@ -41,6 +42,15 @@ const VIEWS = [
   { id: 'top', label: 'Top' },
   { id: 'bottom', label: 'Bottom' },
 ]
+
+
+// The photo fallback only makes sense when the page we found is actually about this product.
+function sharesWord(query, title) {
+  const words = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff ]+/g, ' ').split(/\s+/).filter(Boolean)
+  const q = words(query)
+  const t = new Set(words(title))
+  return q.some((w) => w.length > 2 && t.has(w))
+}
 
 const START_MODEL = CATALOG[0]
 
@@ -75,6 +85,7 @@ export default function App() {
   const { progress, active: modelLoading } = useProgress()
   const [quality, setQuality] = useState('high')
   const [spinOff, setSpinOff] = useState(false)
+  const [turntable, setTurntable] = useState(null)
   const [stalled, setStalled] = useState(false)
   const fps = useRef({ frames: 0, time: 0, slow: 0 })
   const onFps = useCallback((delta) => {
@@ -134,18 +145,39 @@ export default function App() {
       return
     }
     setSearching(true)
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       const id = ++reqId.current
       try {
         const out = await searchModels(q)
         if (id !== reqId.current) return
         setResults(out.results)
         setMode(out.mode)
-        setError(out.results.length ? '' : t.noMatch(q))
         if (out.results.length) {
+          setError('')
+          setTurntable(null)
           setActive(out.results[0])
           setSheetOpen(true)
           setView((v) => ({ name: 'front', nonce: v.nonce + 1 }))
+        } else {
+          // No usable 3D model for this product: show its official photos as a 360° turntable
+          // instead of a dead end. Nothing is generated and no key is involved.
+          setError('')
+          const info = await fetchProductInfo({ name: q }).catch(() => null)
+          if (id !== reqId.current) return
+          const pics = (info?.images || []).filter(Boolean)
+          if (pics.length && sharesWord(q, info.pageTitle || '')) {
+            setTurntable({
+              name: info.pageTitle || q,
+              images: pics,
+              sourceUrl: info.source?.url || '',
+              sourceType: info.source?.type || '',
+            })
+            setActive({ id: `photos-${q}`, name: info.pageTitle || q, source: 'photos', hue: '#6366f1' })
+            setSheetOpen(false)
+          } else {
+            setTurntable(null)
+            setError(t.noMatch(q))
+          }
         }
       } catch (e) {
         if (id !== reqId.current) return
@@ -154,7 +186,7 @@ export default function App() {
         if (id === reqId.current) setSearching(false)
       }
     }, 420)
-    return () => clearTimeout(t)
+    return () => clearTimeout(timer)
   }, [query, lang])
 
   const goView = (name) => setView((v) => ({ name, nonce: v.nonce + 1 }))
@@ -227,14 +259,16 @@ export default function App() {
       className="relative h-full w-full overflow-hidden bg-[#eef0f5] text-slate-900 transition-colors duration-500 dark:bg-[#07080b] dark:text-slate-100"
     >
       <div className="absolute inset-0">
+        {turntable ? <Turntable images={turntable.images} name={turntable.name} /> : (
         <Suspense fallback={null}>
           <ViewerBoundary ar={lang === 'ar'}>
           <Viewer url={active.url} theme={theme} autoRotate={spin ? false : autoRotate} view={view.name} viewNonce={view.nonce} onMeasure={onMeasure} preset={spin ? 'studio' : preset} quality={spin ? 'low' : quality} onFps={onFps} onApi={onApi} initialCamera={initialCamera} hotspots={spin ? undefined : HOTSPOTS[active.id]} onPick={setSpot} focus={spot?.pos} spinModel={spin} />
           </ViewerBoundary>
         </Suspense>
+        )}
       </div>
 
-      {(modelLoading || !ready) && (
+      {(modelLoading || !ready) && !turntable && (
         <LoadOverlay progress={progress} hue={active.hue} name={active.name} onReady={() => setReady(true)} />
       )}
 
@@ -247,6 +281,9 @@ export default function App() {
       )}
 
       <div className="absolute inset-x-0 top-0 z-30 flex flex-col gap-2.5 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
+        <div className="credit-row">
+          <span className="credit-line">Created by Mohamed Mostafa</span>
+        </div>
         <div className="flex items-start justify-between gap-3">
           <div className="glass flex items-center gap-2.5 rounded-full px-3 py-2">
             <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[10px] font-bold tracking-tight text-white">3D</span>
@@ -301,7 +338,7 @@ export default function App() {
           <p className="max-w-[260px] truncate text-[15px] font-semibold leading-tight tracking-tight">{active.name}</p>
           <div className="flex items-center gap-1.5">
             <span className="rounded-full bg-black/[0.06] px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.12em] text-slate-600 dark:bg-white/10 dark:text-slate-300">
-              {t['source' + (active.source === 'sketchfab' ? 'Sketchfab' : active.source === 'ai' ? 'Ai' : 'Demo')]}
+              {active.source === 'photos' ? (lang === 'ar' ? 'صور رسمية' : 'Official photos') : t['source' + (active.source === 'sketchfab' ? 'Sketchfab' : active.source === 'ai' ? 'Ai' : 'Demo')]}
             </span>
             {active.author && (
               <span className="max-w-[110px] truncate rounded-full bg-black/[0.04] px-2 py-0.5 text-[8px] font-medium text-slate-500 dark:bg-white/[0.06] dark:text-slate-400">
@@ -319,6 +356,32 @@ export default function App() {
           </div>
         </div>
       </div>
+
+      {turntable && (
+        <div className="absolute inset-x-3 top-[176px] z-20">
+          <div className="glass mx-auto flex max-w-md items-center gap-2 rounded-2xl px-3 py-2">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[9px] font-bold text-white">360</span>
+            <div className="min-w-0 flex-1 leading-tight">
+              <p className="text-[11px] font-semibold">{lang === 'ar' ? 'وضع 360° — صور المنتج الرسمية' : '360° mode — official product photos'}</p>
+              <p className="mt-0.5 text-[9.5px] text-slate-500 dark:text-slate-400">
+                {lang === 'ar'
+                  ? 'مفيش موديل 3D للمنتج ده، فبنلفّ صوره الرسمية.'
+                  : 'No 3D model for this product, so its official photos turn instead.'}
+              </p>
+            </div>
+            {turntable.sourceUrl ? (
+              <a
+                href={turntable.sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="shrink-0 rounded-full border border-black/10 px-2.5 py-1.5 text-[10px] font-medium dark:border-white/20"
+              >
+                {lang === 'ar' ? 'المصدر' : 'Source'}
+              </a>
+            ) : null}
+          </div>
+        </div>
+      )}
 
       {(spin || stalled) && (
         <div className="absolute inset-x-3 top-[176px] z-20">
@@ -373,6 +436,8 @@ export default function App() {
         t={t}
       />
 
+      {!turntable && (
+      <>
       <button
         onClick={() => setCompareOpen(true)}
         className="glass absolute bottom-[206px] start-3 z-20 flex items-center gap-1.5 rounded-full px-3 py-2 text-[10px] font-semibold shadow-lg transition active:scale-95"
@@ -388,6 +453,8 @@ export default function App() {
         <span className="grid h-4 w-4 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[8px] font-bold text-white">AR</span>
         {t.viewInRoom}
       </button>
+      </>
+      )}
 
       <CompareSheet open={compareOpen} base={active} onClose={() => setCompareOpen(false)} t={t} dark={dark} />
 
@@ -401,6 +468,7 @@ export default function App() {
         </div>
       )}
 
+      {!turntable && (
       <div className="absolute inset-x-0 bottom-0 z-20 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="glass mx-auto max-w-md rounded-[26px] p-2">
           <div className="grid grid-cols-6 gap-1">
@@ -428,6 +496,7 @@ export default function App() {
           </div>
         </div>
       </div>
+      )}
     </div>
   )
 }

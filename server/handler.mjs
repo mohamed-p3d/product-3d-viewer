@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { searchSketchfab, downloadGlb, hasSketchfab } from './sketchfab.mjs'
 import { startGeneration, pollGeneration, hasGenerator } from './meshy.mjs'
 import { getCached, putCached, cacheKey } from './store.mjs'
-import { productInfo, imageFile } from './productinfo.mjs'
+import { productInfo, imageFile, streamImage } from './productinfo.mjs'
 
 const ORIGIN = process.env.ALLOW_ORIGIN || '*'
 const cors = {
@@ -78,6 +78,14 @@ export async function handle(req, res) {
         info.images = info.images.map((src) => (src.startsWith('/') ? `${proto}://${host}${src}` : src))
       }
       return json(res, 200, info)
+    }
+
+    if (p === '/api/img' && req.method === 'GET') {
+      const remote = url.searchParams.get('u') || ''
+      const img = remote ? await streamImage(remote) : null
+      if (!img) return json(res, 404, { error: 'no image' })
+      res.writeHead(200, { ...cors, 'Content-Type': img.type, 'Content-Length': img.buf.length, 'Cache-Control': 'public, max-age=604800' })
+      return res.end(img.buf)
     }
 
     if (p.startsWith('/api/img/') && req.method === 'GET') {

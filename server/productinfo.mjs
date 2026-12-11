@@ -10,6 +10,9 @@ const DIR = process.env.INFO_DIR || process.env.MODEL_DIR || (process.env.VERCEL
 const IMG_DIR = path.join(DIR, 'img')
 const IDX = path.join(DIR, 'product-info.json')
 
+// Wikimedia asks for a descriptive agent with a way to reach the operator.
+const WIKI_UA = 'ProductViewer/1.0 (https://product-3d-viewer.surge.sh; contact: mohamed2006719@gmail.com)'
+
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
 
 // Brand -> the domain we are allowed to call "official" for that brand.
@@ -46,6 +49,17 @@ async function readIndex() {
 async function writeIndex(idx) {
   await mkdir(DIR, { recursive: true })
   await writeFile(IDX, JSON.stringify(idx, null, 2))
+}
+
+
+// When the caller sends only a product name, infer the brand from it so we can still
+// look on the brand's own site instead of falling straight to Wikipedia.
+export function guessBrand(name) {
+  const n = String(name || '').toLowerCase()
+  for (const key of Object.keys(BRAND_SITE)) {
+    if (new RegExp(`(^|[^a-z])${key}([^a-z]|$)`).test(n)) return key
+  }
+  return ''
 }
 
 export function infoKey(name) {
@@ -128,6 +142,34 @@ function colorsFrom(text, product) {
   return [...names].slice(0, 8).map((n) => ({ name: n, hex: COLOR_HEX[n] || null }))
 }
 
+
+// Images are served by streaming from the origin, so they survive redeploys and cold starts
+// (a serverless /tmp cache disappears with the instance). The frontend just gets a URL.
+export function proxyImage(remote) {
+  return `/api/img?u=${encodeURIComponent(remote)}`
+}
+
+const BLOCKED_HOST = /^(localhost|127\.|0\.|10\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i
+
+export async function streamImage(remote) {
+  let u
+  try { u = new URL(remote) } catch { return null }
+  if (!/^https?:$/.test(u.protocol) || BLOCKED_HOST.test(u.hostname)) return null
+  try {
+    const r = await fetch(u, { headers: { 'user-agent': UA, accept: 'image/*' }, signal: AbortSignal.timeout(15000) })
+    if (!r.ok) return null
+    const type = r.headers.get('content-type') || ''
+    if (!type.startsWith('image/')) return null
+    const len = Number(r.headers.get('content-length') || 0)
+    if (len && len > 8 * 1024 * 1024) return null
+    const buf = Buffer.from(await r.arrayBuffer())
+    if (buf.length > 8 * 1024 * 1024) return null
+    return { buf, type }
+  } catch {
+    return null
+  }
+}
+
 async function cacheImage(url, referer) {
   try {
     const r = await fetch(url, { headers: { 'user-agent': UA, referer, accept: 'image/*' }, signal: AbortSignal.timeout(15000) })
@@ -175,12 +217,71 @@ function galleryFrom(product, html) {
   return urls.slice(0, 6)
 }
 
+
+// Extra photos from the same Wikipedia article, so a product with no 3D model still has
+// more than one angle to turn through. Every image keeps its source page for attribution.
+async function wikiGallery(title, limit = 5) {
+  try {
+    const q = encodeURIComponent(title)
+    const r = await fetch(`https://en.wikipedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=900&titles=${q}&generator=images&gimlimit=20`, {
+      headers: { 'user-agent': UA },
+      signal: AbortSignal.timeout(12000),
+    })
+    if (!r.ok) return []
+    const data = await r.json()
+    const pages = Object.values(data?.query?.pages || {})
+    const out = []
+    for (const page of pages) {
+      const info = page?.imageinfo?.[0]
+      const mime = info?.mime || ''
+      if (!/^image\/(jpeg|png|webp)$/.test(mime)) continue
+      if ((info?.width || 0) < 500) continue
+      if (/logo|icon|map|diagram|seal|flag/i.test(page.title || '')) continue
+      const src = info.thumburl || info.url
+      if (src && !out.includes(src)) out.push(src)
+      if (out.length >= limit) break
+    }
+    return out
+  } catch {
+    return []
+  }
+}
+
+
+// Last resort for extra angles: free photos from Wikimedia Commons, kept with their file page
+// so the credit travels with the image.
+async function commonsImages(name, limit = 5) {
+  try {
+    const q = encodeURIComponent(name)
+    const r = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch=${q}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=900`, {
+      headers: { 'user-agent': WIKI_UA },
+      signal: AbortSignal.timeout(12000),
+    })
+    if (!r.ok) return []
+    const data = await r.json()
+    const out = []
+    for (const page of Object.values(data?.query?.pages || {})) {
+      const info = page?.imageinfo?.[0]
+      if (!info) continue
+      if (!/^image\/(jpeg|png|webp)$/.test(info.mime || '')) continue
+      if ((info.width || 0) < 500) continue
+      if (/logo|icon|map|diagram|seal|flag|poster|screenshot/i.test(page.title || '')) continue
+      const src = info.thumburl || info.url
+      if (src && !out.includes(src)) out.push(src)
+      if (out.length >= limit) break
+    }
+    return out
+  } catch {
+    return []
+  }
+}
+
 // Wikipedia fallback: used when the brand page blocks us or has no usable data.
 async function wikipedia(name) {
   try {
     const q = encodeURIComponent(name)
     const r = await fetch(`https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages|extracts&piprop=original&exintro=1&explaintext=1&generator=search&gsrlimit=1&gsrsearch=${q}`, {
-      headers: { 'user-agent': UA },
+      headers: { 'user-agent': WIKI_UA },
       signal: AbortSignal.timeout(12000),
     })
     if (!r.ok) return null
@@ -198,7 +299,8 @@ async function wikipedia(name) {
   }
 }
 
-export async function productInfo({ name, brand, url }) {
+export async function productInfo({ name, brand: rawBrand, url }) {
+  const brand = rawBrand || guessBrand(name)
   const key = infoKey(`${brand || ''} ${name}`)
   const idx = await readIndex()
   if (idx[key]) return { ...idx[key], cached: true }
@@ -215,9 +317,8 @@ export async function productInfo({ name, brand, url }) {
       const images = galleryFrom(product, html)
       const cachedImgs = []
       for (const u of images) {
-        const c = await cacheImage(u, officialUrl)
-        const local = c ? `/api/img/${c.key}` : null
-        if (local && !cachedImgs.includes(local)) cachedImgs.push(local)
+        const local = proxyImage(u)
+        if (!cachedImgs.includes(local)) cachedImgs.push(local)
         if (cachedImgs.length >= 4) break
       }
       result = {
@@ -240,9 +341,15 @@ export async function productInfo({ name, brand, url }) {
     const wiki = await wikipedia(`${brand || ''} ${name}`.trim())
     if (wiki) {
       const images = []
-      if (wiki.image) {
-        const c = await cacheImage(wiki.image, wiki.url)
-        if (c) images.push(`/api/img/${c.key}`)
+      if (wiki.image) images.push(proxyImage(wiki.image))
+      // More angles from the same article when the lead image alone would be a one-frame "turntable".
+      if (images.length < 3 && wiki.title) {
+        const extra = await wikiGallery(wiki.title, 5)
+        for (const u of extra) {
+          if (images.length >= 5) break
+          const local = proxyImage(u)
+          if (!images.includes(local)) images.push(local)
+        }
       }
       result = {
         name,
@@ -255,6 +362,36 @@ export async function productInfo({ name, brand, url }) {
         specs: [],
         note: 'The brand page could not be read directly, so this comes from Wikipedia.',
         extract: wiki.extract || null,
+      }
+    }
+  }
+
+  // Commons photos of the same product: a source of real angles when the brand page is
+  // unreachable, and extra frames when the official page only gave us one or two.
+  if (!result || (result.images || []).length < 3) {
+    const words = `${brand || ''} ${name}`.toLowerCase().split(/\s+/).filter(Boolean)
+    const seen = new Set()
+    const searchTerm = words.filter((w) => (seen.has(w) ? false : seen.add(w))).join(' ')
+    const extra = await commonsImages(searchTerm, 6)
+    if (extra.length) {
+      const proxied = extra.map(proxyImage)
+      if (!result) {
+        result = {
+          name,
+          pageTitle: name,
+          brand: brand || null,
+          source: { url: `https://commons.wikimedia.org/w/index.php?search=${encodeURIComponent(name)}`, type: 'commons' },
+          images: proxied,
+          price: null,
+          colors: [],
+          specs: [],
+          note: 'No official page could be read, so these are free photos from Wikimedia Commons.',
+        }
+      } else {
+        for (const local of proxied) {
+          if (!result.images.includes(local)) result.images.push(local)
+          if (result.images.length >= 6) break
+        }
       }
     }
   }

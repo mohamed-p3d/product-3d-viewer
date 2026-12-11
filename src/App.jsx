@@ -327,11 +327,13 @@ export default function App() {
           } else if (info && (info.images || []).length === 0 && info.source) {
             // The page was found but nothing on it was a clean studio shot.
             setTurntable(null)
+            setViewMode('360')
             setError(lang === 'ar'
               ? `مفيش صور نضيفة للمنتج ده (${q}). الصور اللي لقيناها مش صور استوديو.`
               : `No clean studio photos for “${q}”. What we found wasn't a clean product shot.`)
           } else {
             setTurntable(null)
+            setViewMode('360')
             setError(t.noMatch(q))
           }
         }
@@ -809,32 +811,11 @@ export default function App() {
 
       {turntable && (
         <div className="absolute inset-x-3 bottom-[214px] z-20">
-          <div className="glass mx-auto flex max-w-md flex-col gap-1.5 overflow-hidden rounded-2xl px-3 py-2">
-            <div className="flex items-center gap-2">
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[9px] font-bold text-white">360</span>
-            <div className="min-w-0 flex-1 leading-tight">
-              <p className="break-words text-[11px] font-semibold leading-snug">
-                {turntable.images.length >= 3
-                  ? (lang === 'ar' ? 'وضع 360° — صور المنتج الرسمية' : '360° mode — official product photos')
-                  : (lang === 'ar' ? 'صورة المنتج — مفيش موديل 3D' : 'Product photo — no 3D model')}
-              </p>
-              <p className="mt-0.5 break-words text-[9.5px] leading-snug text-slate-500 dark:text-slate-400">
-                {turntable.pageTitle
-                  ? (lang === 'ar' ? `صور من: ${turntable.pageTitle}` : `Photos from: ${turntable.pageTitle}`)
-                  : (lang === 'ar' ? 'مفيش موديل 3D للمنتج ده، فبنلفّ صوره.' : 'No 3D model, so its photos turn instead.')}
-              </p>
-            </div>
-            </div>
-            {turntable.sourceUrl ? (
-              <a
-                href={turntable.sourceUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="self-start rounded-full border border-black/10 px-2.5 py-1 text-[10px] font-medium dark:border-white/20"
-              >
-                {lang === 'ar' ? 'المصدر' : 'Source'}
-              </a>
-            ) : null}
+          <div className="glass mx-auto flex max-w-md items-center gap-2 overflow-hidden rounded-full px-3 py-1.5">
+            <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[8px] font-bold text-white">360</span>
+            <p className="min-w-0 flex-1 truncate text-[10px] font-medium text-slate-600 dark:text-slate-300">
+              {lang === 'ar' ? 'مفيش موديل 3D — بنلفّ صور المنتج' : 'No 3D model — turning its photos'}
+            </p>
           </div>
         </div>
       )}

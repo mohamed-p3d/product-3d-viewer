@@ -300,3 +300,8 @@ canvas { display: block; }
 .logo-button{cursor:pointer;min-height:44px;border:1px solid rgba(201,162,90,.28)}
 .logo-button:hover{border-color:rgba(201,162,90,.55)}
 .logo-button:focus-visible{outline:2px solid #c9a25a;outline-offset:2px}
+
+/* One photo only: a slow perspective turn keeps the frame alive without inventing views. */
+.tt-single .tt-frame img{animation:ttTurnSolo 7s ease-in-out infinite alternate}
+@keyframes ttTurnSolo{from{transform:perspective(1100px) rotateY(-13deg) rotateX(2deg) scale(1.04)}to{transform:perspective(1100px) rotateY(13deg) rotateX(-1deg) scale(1.02)}}
+@media (prefers-reduced-motion: reduce){.tt-single .tt-frame img{animation:none}}

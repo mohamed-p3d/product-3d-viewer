@@ -39,7 +39,7 @@ export default function Turntable({ images, name, single }) {
 
   return (
     <div className="tt-stage">
-      <div className="tt-plate">
+      <div className={`tt-plate ${framesToUse.length < 2 ? 'tt-single' : ''}`}>
         {framesToUse.map((src, k) => (
           <div key={`${src}-${k}`} className={`tt-frame ${k === index ? 'on' : ''}`}>
             <img

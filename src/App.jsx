@@ -111,10 +111,14 @@ export default function App() {
   const no3dReason = !caps.webgl2
     ? (lang === 'ar' ? 'المتصفح مش بيدعم WebGL' : 'This browser has no WebGL')
     : (lang === 'ar' ? 'الجهاز ضعيف للـ3D' : 'This device is too weak for 3D')
-  const stage = viewMode || (can3d ? '3d' : 'photo')
   const [spinOff, setSpinOff] = useState(false)
   const [turntable, setTurntable] = useState(null)
   const [stalled, setStalled] = useState(false)
+  // A turntable needs several photos. With one or two the frame never changes,
+  // which looks broken on a phone, so 360 is offered only when it can really turn.
+  const photoCount = (turntable?.images || []).filter(Boolean).length
+  const canSpin = photoCount >= 3
+  const stage = viewMode === '360' && !canSpin && turntable ? 'photo' : viewMode || (can3d ? '3d' : 'photo')
   const fps = useRef({ frames: 0, time: 0, slow: 0 })
   const gotFrame = useRef(false)
   const dropTier = useCallback((why) => {
@@ -599,7 +603,14 @@ export default function App() {
         <div className="modes" role="group" aria-label={lang === 'ar' ? 'طريقة العرض' : 'View mode'}>
           {[
             { id: '3d', label: '3D', disabled: !can3d, why: no3dReason },
-            { id: '360', label: lang === 'ar' ? 'لفة 360°' : '360°', disabled: !turntable, why: lang === 'ar' ? 'بنجهّز صور المنتج…' : 'Loading photos…' },
+            {
+              id: '360',
+              label: lang === 'ar' ? 'لفة 360°' : '360°',
+              disabled: !canSpin,
+              why: !turntable
+                ? (lang === 'ar' ? 'بنجهّز صور المنتج…' : 'Loading photos…')
+                : (lang === 'ar' ? `المنتج ده فيه ${photoCount} صورة بس، واللفة محتاجة 3 على الأقل` : `Only ${photoCount} photo${photoCount === 1 ? '' : 's'} for this product; a spin needs at least 3`),
+            },
             { id: 'photo', label: lang === 'ar' ? 'صورة' : 'Photo', disabled: !turntable, why: lang === 'ar' ? 'بنجهّز صور المنتج…' : 'Loading photos…' },
           ].map((m) => (
             <button

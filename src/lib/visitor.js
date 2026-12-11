@@ -100,3 +100,19 @@ export async function visitorStatus(id) {
 export async function requestApproval(visitorId) {
   return post('/api/approval', { visitorId })
 }
+
+export async function visitPing(visitorId) {
+  try {
+    return await post('/api/visit', { visitorId })
+  } catch {
+    return null
+  }
+}
+
+export async function syncPicks(visitorId, picks) {
+  try {
+    return await post('/api/picks', { visitorId, picks })
+  } catch {
+    return null
+  }
+}

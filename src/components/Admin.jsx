@@ -29,15 +29,19 @@ export default function Admin({ token, onClose }) {
     }
   }, [token])
 
-  async function decide(visitorId, approve) {
+  async function decide(visitorId, approve, action) {
     try {
       const cfg = await getConfig()
       const r = await fetch(`${cfg.apiBase}/api/admin/decision`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key: token, visitorId, approve }),
+        body: JSON.stringify({ key: token, visitorId, approve, action }),
       })
       if (!r.ok) return
+      if (action === 'remove') {
+        setData((d) => ({ ...d, visitors: d.visitors.filter((v) => v.id !== visitorId) }))
+        return
+      }
       setData((d) => ({
         ...d,
         visitors: d.visitors.map((v) => (v.id === visitorId ? { ...v, approved: approve, pending: false } : v)),
@@ -86,17 +90,26 @@ export default function Admin({ token, onClose }) {
               {v.pending && !v.approved ? <span className="adm-badge">طلب موافقة</span> : null}
               {v.approved ? <span className="adm-badge" style={{ background: '#6bbf8a', color: '#07130b' }}>موافَق</span> : null}
             </div>
-            <div className="adm-meta">{when(v.ts)}</div>
+            <div className="adm-grid">
+              <span>عدد الدخول: <b>{v.visits || 0}</b></span>
+              <span>أول دخول: {when(v.firstSeen || v.ts)}</span>
+              <span>آخر دخول: {when(v.lastSeen || v.ts)}</span>
+              <span>الطلبات: {v.pending ? 'طلب موافقة' : v.approved ? 'موافَق' : '—'}</span>
+            </div>
             <div className="adm-meta">{v.device?.platform || '—'} · {v.device?.screen || ''}</div>
             <div className="adm-views">
               {v.distinctProducts} منتج · {v.viewedCount} مشاهدة
             </div>
+            {v.picks?.length ? <div className="adm-detail"><span className="adm-chip">اختياراته: {v.picks.join(' · ')}</span></div> : null}
             <div className="adm-bar">
               <button type="button" className="adm-btn ok" onClick={() => decide(v.id, true)}>
                 موافقة
               </button>
               <button type="button" className="adm-btn no" onClick={() => decide(v.id, false)}>
                 إلغاء الموافقة
+              </button>
+              <button type="button" className="adm-btn no" onClick={() => decide(v.id, false, 'remove')}>
+                إزالة الزائر
               </button>
             </div>
             {Object.keys(v.views || {}).length ? (

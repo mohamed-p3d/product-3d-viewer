@@ -5,7 +5,7 @@ import { searchSketchfab, downloadGlb, hasSketchfab } from './sketchfab.mjs'
 import { startGeneration, pollGeneration, hasGenerator } from './meshy.mjs'
 import { getCached, putCached, cacheKey } from './store.mjs'
 import { productInfo, imageFile, streamImage } from './productinfo.mjs'
-import { createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore, requestApproval, decide, cacheGet, cacheSet } from './visitors.mjs'
+import { createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore, requestApproval, decide, cacheGet, cacheSet, recordVisit, setPicks, removeVisitor } from './visitors.mjs'
 import { ask as askAssistant, hasAssistant } from './assistant.mjs'
 
 // A visitor name is letters (Arabic or Latin) plus spaces, hyphens and apostrophes.
@@ -85,6 +85,11 @@ export async function handle(req, res) {
       const key = String(body.key || '')
       if (!expected || key.length !== expected.length || !timingSafeEqual(key, expected)) {
         return json(res, 401, { error: 'not allowed' })
+      }
+      if (body.action === 'remove') {
+        const gone = await removeVisitor(body.visitorId)
+        if (gone.error) return json(res, 400, gone)
+        return json(res, 200, gone)
       }
       const out = await decide(body.visitorId, Boolean(body.approve))
       if (out.error) return json(res, 400, out)

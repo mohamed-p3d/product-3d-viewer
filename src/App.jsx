@@ -32,7 +32,7 @@ import HomeGrid from './components/HomeGrid'
 import Gate from './components/Gate'
 import Admin from './components/Admin'
 import Assistant from './components/Assistant'
-import { getVisitor, trackView, wishlistCall, localWishlist, saveLocalWishlist, visitorStatus, requestApproval } from './lib/visitor'
+import { getVisitor, trackView, wishlistCall, localWishlist, saveLocalWishlist, visitorStatus, requestApproval, visitPing, syncPicks } from './lib/visitor'
 import { STARTER, offerFor, FREE_PICKS } from './lib/starter'
 import { OFFICIAL_LINKS } from './lib/officialLinks'
 import { AutoRotateIcon, CameraIcon, ExpandIcon, InfoIcon, MoonIcon, ResetIcon, ShareIcon, SunIcon } from './components/Icons'
@@ -381,6 +381,15 @@ export default function App() {
   })()
 
   // Refresh the approval state so an approved visitor gets the rest of the store.
+  // Count the visit once per landing, and keep the visitor's three picks on the server
+  // so the owner sees them next to the request.
+  useEffect(() => {
+    if (!visitor || adminToken) return undefined
+    visitPing(visitor.id)
+    if (picks.length) syncPicks(visitor.id, picks)
+    return undefined
+  }, [visitor, adminToken])
+
   useEffect(() => {
     if (!visitor || adminToken) return undefined
     let alive = true
@@ -401,6 +410,7 @@ export default function App() {
   const savePicks = () => {
     const chosen = choosing.slice(0, FREE_PICKS)
     setPicks(chosen)
+    syncPicks(visitor?.id, chosen)
     try {
       localStorage.setItem('p3d.picks', JSON.stringify(chosen))
     } catch {

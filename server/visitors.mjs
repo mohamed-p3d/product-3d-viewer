@@ -45,6 +45,10 @@ export async function createVisitor({ first, last, device }) {
     first: clean(first, 40),
     last: clean(last, 40),
     ts: now,
+    firstSeen: now,
+    lastSeen: now,
+    visits: 0,
+    picks: [],
     approved: false,
     pending: false,
     device: {
@@ -125,6 +129,7 @@ export async function listVisitors(limit = 200) {
   const total = (await cmd('GET', 'visitors:count')) || ids.length
   const recs = await pipeline(ids.map((id) => ['GET', `visitor:${id}`]))
   const viewSets = await pipeline(ids.map((id) => ['HGETALL', `views:${id}`]))
+  const visitLogs = await pipeline(ids.map((id) => ['LRANGE', `visits:${id}`, '0', '19']))
   const pendingIds = (await cmd('ZREVRANGE', 'requests', '0', '199')) || []
   const visitors = ids.map((id, i) => {
     let rec = null
@@ -143,6 +148,11 @@ export async function listVisitors(limit = 200) {
       viewedCount,
       distinctProducts: Object.keys(views).length,
       pending: pendingIds.includes(id) || Boolean(rec?.pending),
+      visits: rec?.visits || 0,
+      firstSeen: rec?.firstSeen || rec?.ts || null,
+      lastSeen: rec?.lastSeen || rec?.ts || null,
+      picks: rec?.picks || [],
+      visitLog: (visitLogs[i] || []).map((t) => Number(t)),
     }
   })
   const top = (await cmd('ZREVRANGE', 'products:views', '0', '9', 'WITHSCORES')) || []
@@ -167,4 +177,41 @@ export async function cacheSet(key, value, ttlSeconds = 86400) {
   } catch {
     /* cache is best-effort */
   }
+}
+
+// Every landing with an identity is a visit: bump the counter and keep a short log.
+export async function recordVisit(visitorId) {
+  const v = await getVisitor(visitorId)
+  if (!v) return { error: 'unknown visitor' }
+  const now = Date.now()
+  const rec = { ...v, lastSeen: now, visits: (v.visits || 0) + 1 }
+  await pipeline([
+    ['SET', `visitor:${v.id}`, JSON.stringify(rec)],
+    ['LPUSH', `visits:${v.id}`, String(now)],
+    ['LTRIM', `visits:${v.id}`, '0', '49'],
+    ['ZADD', 'visitors', String(now), v.id],
+  ])
+  return { visits: rec.visits, firstSeen: rec.firstSeen, lastSeen: rec.lastSeen }
+}
+
+export async function setPicks(visitorId, picks) {
+  const v = await getVisitor(visitorId)
+  if (!v) return { error: 'unknown visitor' }
+  const list = (Array.isArray(picks) ? picks : []).map((x) => String(x).slice(0, 80)).slice(0, 3)
+  await cmd('SET', `visitor:${v.id}`, JSON.stringify({ ...v, picks: list }))
+  return { picks: list }
+}
+
+export async function removeVisitor(visitorId) {
+  const v = await getVisitor(visitorId)
+  if (!v) return { error: 'unknown visitor' }
+  await pipeline([
+    ['DEL', `visitor:${v.id}`],
+    ['DEL', `views:${v.id}`],
+    ['DEL', `wishlist:${v.id}`],
+    ['DEL', `visits:${v.id}`],
+    ['ZREM', 'visitors', v.id],
+    ['ZREM', 'requests', v.id],
+  ])
+  return { removed: true }
 }

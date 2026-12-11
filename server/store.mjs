@@ -1,7 +1,8 @@
 import { mkdir, readFile, writeFile, stat } from 'node:fs/promises'
 import path from 'node:path'
+import os from 'node:os'
 
-const DIR = process.env.MODEL_DIR || './data'
+const DIR = process.env.MODEL_DIR || (process.env.VERCEL ? path.join(os.tmpdir(), 'p3d-data') : './data')
 const INDEX = path.join(DIR, 'index.json')
 
 let indexCache = null

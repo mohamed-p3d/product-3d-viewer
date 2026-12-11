@@ -3,8 +3,10 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import os from 'node:os'
 
-const DIR = process.env.INFO_DIR || process.env.MODEL_DIR || './data'
+// Serverless filesystems are read-only apart from the temp dir.
+const DIR = process.env.INFO_DIR || process.env.MODEL_DIR || (process.env.VERCEL ? path.join(os.tmpdir(), 'p3d-data') : './data')
 const IMG_DIR = path.join(DIR, 'img')
 const IDX = path.join(DIR, 'product-info.json')
 

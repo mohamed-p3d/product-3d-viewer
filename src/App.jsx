@@ -792,7 +792,7 @@ export default function App() {
       </div>
 
       {turntable && (
-        <div className="absolute inset-x-3 top-[192px] z-20">
+        <div className="absolute inset-x-3 top-[236px] z-20">
           <div className="glass mx-auto flex max-w-md items-start gap-2 overflow-hidden rounded-2xl px-3 py-2">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[9px] font-bold text-white">360</span>
             <div className="min-w-0 flex-1 leading-tight">
@@ -822,7 +822,7 @@ export default function App() {
       )}
 
       {(spin || stalled) && (
-        <div className="absolute inset-x-3 top-[192px] z-20">
+        <div className="absolute inset-x-3 top-[236px] z-20">
           <div className="glass mx-auto flex max-w-md items-start gap-2 overflow-hidden rounded-2xl px-3 py-2">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[9px] font-bold text-white">360</span>
             <div className="min-w-0 flex-1 leading-tight">

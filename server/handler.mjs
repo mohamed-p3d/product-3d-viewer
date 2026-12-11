@@ -9,7 +9,7 @@ import { createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore
 import { ask as askAssistant, hasAssistant } from './assistant.mjs'
 import { searchEbay, hasEbay } from './ebay.mjs'
 import { allowed, EBAY_CATEGORY_IDS } from './categories.mjs'
-import { deriveBrand } from './score.mjs'
+import { deriveBrand, strictMatch } from './score.mjs'
 
 // A visitor name is letters (Arabic or Latin) plus spaces, hyphens and apostrophes.
 // No digits, no single-character names.
@@ -190,7 +190,12 @@ export async function handle(req, res) {
     if (p === '/api/search' && req.method === 'GET') {
       const q = (url.searchParams.get('q') || '').trim()
       if (!q) return json(res, 400, { error: 'q is required' })
+      // A cached model is only served when it is really this product. An earlier
+      // loose match must never come back from the cache.
       const cached = await getCached(q)
+      if (cached && !strictMatch(q, deriveBrand(q), cached.name || '')) {
+        return json(res, 200, { results: [], needsGeneration: false })
+      }
       if (cached) {
         return json(res, 200, {
           cached: { name: cached.name, source: cached.source, url: `/api/model/cache/${encodeURIComponent(cacheKey(q))}` },

@@ -503,6 +503,8 @@ export default function App() {
           recs={recs}
           locked={locked}
           onPick={openProduct}
+          cats={CATS.map((c) => ({ id: c.id, label: lang === 'ar' ? c.ar : c.en }))}
+          onCategory={(id) => setCategory(id)}
           offer={offerFor(0)}
           picking={needsPick}
           chosen={choosing}

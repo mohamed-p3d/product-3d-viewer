@@ -317,6 +317,13 @@ export default function App() {
             setActive({ id: `photos-${q}`, name: q, source: 'photos', hue: '#6366f1' })
             setSheetOpen(false)
             setViewMode('360')
+          } else if ((allProducts.find((p) => p.name.toLowerCase() === q.toLowerCase().trim())?.images || []).length) {
+            // Nothing usable from the product page, so turn the product's own catalogue
+            // photos instead. Always the right product, never a stand-in.
+            const own = allProducts.find((p) => p.name.toLowerCase() === q.toLowerCase().trim())
+            setTurntable({ name: q, pageTitle: '', images: own.images.filter(Boolean), sourceUrl: own.source || '', sourceType: 'catalogue' })
+            setSheetOpen(false)
+            setViewMode('360')
           } else if (info && (info.images || []).length === 0 && info.source) {
             // The page was found but nothing on it was a clean studio shot.
             setTurntable(null)
@@ -336,7 +343,7 @@ export default function App() {
       }
     }, 420)
     return () => clearTimeout(timer)
-  }, [query, lang])
+  }, [query, lang, allProducts])
 
   const goView = (name) => setView((v) => ({ name, nonce: v.nonce + 1 }))
   const reset = () => { setAutoRotate(false); setView((v) => ({ name: 'front', nonce: v.nonce + 1 })) }

@@ -1,0 +1,435 @@
+import { AnimatePresence, motion } from 'framer-motion'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useProgress } from '@react-three/drei'
+
+const Viewer = lazy(() => import('./components/Viewer'))
+import SearchBar from './components/SearchBar'
+import ResultsSheet, { sourceLabel } from './components/ResultsSheet'
+import InfoPanel from './components/InfoPanel'
+import CompareSheet from './components/CompareSheet'
+import { AutoRotateIcon, CameraIcon, ExpandIcon, InfoIcon, MoonIcon, ResetIcon, ShareIcon, SunIcon } from './components/Icons'
+import { searchModels } from './lib/api'
+import { LIGHTING_LIST } from './lib/lighting'
+import { STRINGS, detectLang } from './lib/i18n'
+import { CATALOG } from './lib/catalog'
+
+const VIEWS = [
+  { id: 'front', label: 'Front' },
+  { id: 'back', label: 'Back' },
+  { id: 'left', label: 'Left' },
+  { id: 'right', label: 'Right' },
+  { id: 'top', label: 'Top' },
+  { id: 'bottom', label: 'Bottom' },
+]
+
+const START_MODEL = CATALOG[0]
+
+export default function App() {
+  const [theme, setTheme] = useState(() => localStorage.getItem('p3d-theme') || 'dark')
+  const [autoRotate, setAutoRotate] = useState(true)
+  const [preset, setPreset] = useState(() => localStorage.getItem('p3d-preset') || 'studio')
+  const [view, setView] = useState({ name: 'front', nonce: 0 })
+  const [fullscreen, setFullscreen] = useState(false)
+  const [lang, setLang] = useState(detectLang)
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState([])
+  const [mode, setMode] = useState('idle')
+  const [active, setActive] = useState(START_MODEL)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [infoOpen, setInfoOpen] = useState(false)
+  const [arOpen, setArOpen] = useState(false)
+  const [compareOpen, setCompareOpen] = useState(false)
+  const [searching, setSearching] = useState(false)
+  const [error, setError] = useState('')
+  const [ready, setReady] = useState(false)
+  const [toast, setToast] = useState('')
+  const viewerApi = useRef(null)
+  const [initialCamera, setInitialCamera] = useState(null)
+  const shellRef = useRef(null)
+  const reqId = useRef(0)
+
+  const { progress, active: modelLoading } = useProgress()
+  const [quality, setQuality] = useState('high')
+  const fps = useRef({ frames: 0, time: 0, slow: 0 })
+  const onFps = useCallback((delta) => {
+    const a = fps.current
+    a.frames += 1
+    a.time += delta
+    if (a.time >= 1) {
+      const value = a.frames / a.time
+      a.slow = value < 30 ? a.slow + 1 : 0
+      if (a.slow >= 2) setQuality('low')
+      a.frames = 0
+      a.time = 0
+    }
+  }, [])
+
+  const t = STRINGS[lang]
+
+  useEffect(() => {
+    localStorage.setItem('p3d-lang', lang)
+    document.documentElement.lang = lang
+    document.documentElement.dir = t.dir
+  }, [lang, t.dir])
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+    localStorage.setItem('p3d-theme', theme)
+  }, [theme])
+
+  useEffect(() => {
+    const m = new URLSearchParams(location.hash.replace(/^#/, ''))
+    const id = m.get('p')
+    if (id) {
+      const found = CATALOG.find((c) => c.id === id)
+      if (found) setActive(found)
+    }
+    if (m.get('c')) {
+      const pos = m.get('c').split(',').map(Number)
+      const target = (m.get('t') || '0,0,0').split(',').map(Number)
+      if (pos.length === 3 && pos.every((n) => Number.isFinite(n))) setInitialCamera({ pos, target })
+    }
+  }, [])
+
+  useEffect(() => {
+    const onFs = () => setFullscreen(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', onFs)
+    return () => document.removeEventListener('fullscreenchange', onFs)
+  }, [])
+
+  // Debounced search
+  useEffect(() => {
+    const q = query.trim()
+    if (q.length < 2) {
+      setResults([])
+      setMode('idle')
+      setSearching(false)
+      setError('')
+      return
+    }
+    setSearching(true)
+    const t = setTimeout(async () => {
+      const id = ++reqId.current
+      try {
+        const out = await searchModels(q)
+        if (id !== reqId.current) return
+        setResults(out.results)
+        setMode(out.mode)
+        setError(out.results.length ? '' : t.noMatch(q))
+        if (out.results.length) {
+          setActive(out.results[0])
+          setSheetOpen(true)
+          setView((v) => ({ name: 'front', nonce: v.nonce + 1 }))
+        }
+      } catch (e) {
+        if (id !== reqId.current) return
+        setError(String(e.message || e))
+      } finally {
+        if (id === reqId.current) setSearching(false)
+      }
+    }, 420)
+    return () => clearTimeout(t)
+  }, [query, lang])
+
+  const goView = (name) => setView((v) => ({ name, nonce: v.nonce + 1 }))
+  const reset = () => { setAutoRotate(false); setView((v) => ({ name: 'front', nonce: v.nonce + 1 })) }
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) await shellRef.current?.requestFullscreen?.()
+      else await document.exitFullscreen?.()
+    } catch (e) { /* blocked by the browser */ }
+  }
+  const selectResult = (r) => {
+    setActive(r)
+    setSheetOpen(false)
+    setView((v) => ({ name: 'front', nonce: v.nonce + 1 }))
+  }
+  const onMeasure = useCallback(() => {}, [])
+  const onApi = useCallback((api) => { viewerApi.current = api }, [])
+
+  const flash = (msg) => { setToast(msg); setTimeout(() => setToast(''), 1800) }
+
+  const takeScreenshot = () => {
+    const url = viewerApi.current?.capture?.(true)
+    if (!url) return
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${active.id}-${Date.now()}.png`
+    a.click()
+    flash(t.saved)
+  }
+
+  const share = async () => {
+    const cam = viewerApi.current?.getCamera?.()
+    const params = new URLSearchParams({ p: active.id })
+    if (cam) {
+      params.set('c', cam.pos.join(','))
+      params.set('t', cam.target.join(','))
+    }
+    const url = `${location.origin}${location.pathname}#${params.toString()}`
+    try {
+      await navigator.clipboard.writeText(url)
+      flash(t.linkCopied)
+    } catch {
+      flash(url)
+    }
+  }
+
+  const dark = theme === 'dark'
+  const showBar = modelLoading && progress < 100
+
+  return (
+    <div
+      ref={shellRef}
+      className="relative h-full w-full overflow-hidden bg-[#eef0f5] text-slate-900 transition-colors duration-500 dark:bg-[#07080b] dark:text-slate-100"
+    >
+      <div className="absolute inset-0">
+        <Suspense fallback={null}>
+          <Viewer url={active.url} theme={theme} autoRotate={autoRotate} view={view.name} viewNonce={view.nonce} onMeasure={onMeasure} preset={preset} quality={quality} onFps={onFps} onApi={onApi} initialCamera={initialCamera} />
+        </Suspense>
+      </div>
+
+      {(modelLoading || !ready) && (
+        <LoadOverlay progress={progress} hue={active.hue} name={active.name} onReady={() => setReady(true)} />
+      )}
+
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_50%_0%,rgba(255,255,255,0.75),transparent_55%)] dark:bg-[radial-gradient(120%_80%_at_50%_0%,rgba(90,110,255,0.14),transparent_60%)]" />
+
+      {showBar && (
+        <div className="absolute inset-x-0 top-0 z-40 h-[3px] bg-black/5 dark:bg-white/10">
+          <div className="h-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 transition-[width] duration-200" style={{ width: `${Math.max(6, progress)}%` }} />
+        </div>
+      )}
+
+      <div className="absolute inset-x-0 top-0 z-30 flex flex-col gap-2.5 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="glass flex items-center gap-2.5 rounded-full px-3 py-2">
+            <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[10px] font-bold tracking-tight text-white">3D</span>
+            <div className="leading-none">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em]">{t.brand}</p>
+              <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">{t.brand2}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
+              className="glass grid h-11 min-w-11 place-items-center rounded-full px-3 text-[11px] font-bold tracking-tight transition active:scale-95"
+              aria-label="Switch language"
+            >
+              {lang === 'ar' ? 'EN' : 'ع'}
+            </button>
+            <button
+              onClick={() => setTheme(dark ? 'light' : 'dark')}
+              aria-label="Toggle dark mode"
+              className="glass grid h-11 w-11 place-items-center rounded-full transition active:scale-95"
+            >
+              {dark ? <SunIcon /> : <MoonIcon />}
+            </button>
+          </div>
+        </div>
+        <SearchBar value={query} onChange={setQuery} onSubmit={() => {}} loading={searching} placeholder={t.searchPlaceholder} />
+        <div className="flex gap-1.5">
+          {LIGHTING_LIST.map((l) => (
+            <button
+              key={l.id}
+              onClick={() => { setPreset(l.id); localStorage.setItem('p3d-preset', l.id) }}
+              className={`rounded-full px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] transition active:scale-95 ${
+                preset === l.id
+                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                  : 'glass text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              {t[l.id]}
+            </button>
+          ))}
+        </div>
+        {error && (
+          <p className="mx-auto max-w-md rounded-full bg-red-500/10 px-3 py-1.5 text-center text-[11px] font-medium text-red-600 dark:text-red-300">
+            {error}
+          </p>
+        )}
+      </div>
+
+      <div className="pointer-events-none absolute inset-x-0 bottom-[164px] z-20 flex justify-center px-6">
+        <div className="glass flex max-w-[300px] flex-col items-center gap-1 rounded-2xl px-3.5 py-2 text-center">
+          <p className="text-[8px] font-semibold uppercase tracking-[0.26em] text-slate-500 dark:text-slate-400">{t.nowViewing}</p>
+          <p className="max-w-[260px] truncate text-[15px] font-semibold leading-tight tracking-tight">{active.name}</p>
+          <div className="flex items-center gap-1.5">
+            <span className="rounded-full bg-black/[0.06] px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.12em] text-slate-600 dark:bg-white/10 dark:text-slate-300">
+              {t['source' + (active.source === 'sketchfab' ? 'Sketchfab' : active.source === 'ai' ? 'Ai' : 'Demo')]}
+            </span>
+            {active.author && (
+              <span className="max-w-[110px] truncate rounded-full bg-black/[0.04] px-2 py-0.5 text-[8px] font-medium text-slate-500 dark:bg-white/[0.06] dark:text-slate-400">
+                {t.by} {active.author}
+              </span>
+            )}
+            {results.length > 1 && (
+              <button
+                onClick={() => setSheetOpen((s) => !s)}
+                className="pointer-events-auto rounded-full bg-slate-900/90 px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.12em] text-white dark:bg-white dark:text-slate-900"
+              >
+                {results.length} {t.results}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <InfoPanel open={infoOpen} product={active} onClose={() => setInfoOpen(false)} t={t} />
+
+      <ResultsSheet
+        open={sheetOpen}
+        results={results}
+        activeId={active.id}
+        onSelect={selectResult}
+        onClose={() => setSheetOpen(false)}
+        mode={mode}
+        query={query}
+        t={t}
+      />
+
+      <button
+        onClick={() => setCompareOpen(true)}
+        className="glass absolute bottom-[206px] start-3 z-20 flex items-center gap-1.5 rounded-full px-3 py-2 text-[10px] font-semibold shadow-lg transition active:scale-95"
+      >
+        <span className="grid h-4 w-4 place-items-center rounded-full bg-slate-900 text-[8px] font-bold text-white dark:bg-white dark:text-slate-900">⇄</span>
+        {t.compare}
+      </button>
+
+      <button
+        onClick={() => setArOpen(true)}
+        className="glass absolute bottom-[206px] end-3 z-20 flex items-center gap-1.5 rounded-full px-3 py-2 text-[10px] font-semibold shadow-lg transition active:scale-95"
+      >
+        <span className="grid h-4 w-4 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[8px] font-bold text-white">AR</span>
+        {t.viewInRoom}
+      </button>
+
+      <CompareSheet open={compareOpen} base={active} onClose={() => setCompareOpen(false)} t={t} dark={dark} />
+
+      <ArSheet open={arOpen} url={active.url} name={active.name} onClose={() => setArOpen(false)} t={t} />
+
+      {toast && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-[150px] z-40 flex justify-center">
+          <div className="rounded-full bg-slate-900/90 px-3.5 py-1.5 text-[11px] font-medium text-white shadow-lg dark:bg-white dark:text-slate-900">
+            {toast}
+          </div>
+        </div>
+      )}
+
+      <div className="absolute inset-x-0 bottom-0 z-20 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="glass mx-auto max-w-md rounded-[26px] p-2">
+          <div className="grid grid-cols-6 gap-1">
+            {VIEWS.map((v) => (
+              <button
+                key={v.id}
+                onClick={() => goView(v.id)}
+                className={`rounded-2xl py-2.5 text-[11px] font-medium tracking-tight transition active:scale-95 ${
+                  view.name === v.id
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                    : 'text-slate-600 hover:bg-black/5 dark:text-slate-300 dark:hover:bg-white/10'
+                }`}
+              >
+                {t[v.id]}
+              </button>
+            ))}
+          </div>
+          <div className="mt-1.5 grid grid-cols-6 gap-1">
+            <DockButton active={autoRotate} onClick={() => setAutoRotate((a) => !a)} icon={<AutoRotateIcon />} label={t.autoRotate} />
+            <DockButton onClick={reset} icon={<ResetIcon />} label={t.reset} />
+            <DockButton onClick={toggleFullscreen} icon={<ExpandIcon />} label={fullscreen ? t.exit : t.fullscreen} />
+            <DockButton onClick={() => setInfoOpen((v) => !v)} active={infoOpen} icon={<InfoIcon />} label={t.info} />
+            <DockButton onClick={takeScreenshot} icon={<CameraIcon />} label={t.screenshot} />
+            <DockButton onClick={share} icon={<ShareIcon />} label={t.share} />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ArSheet({ open, url, name, onClose, t }) {
+  const [loaded, setLoaded] = useState(false)
+  useEffect(() => {
+    if (!open || window.customElements?.get('model-viewer')) { setLoaded(true); return }
+    const s = document.createElement('script')
+    s.type = 'module'
+    s.src = 'https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js'
+    s.onload = () => setLoaded(true)
+    document.head.appendChild(s)
+  }, [open])
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 z-50 flex flex-col bg-black/70 backdrop-blur-xl">
+          <div className="flex items-center justify-between p-4 text-white">
+            <div>
+              <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-white/60">{t.viewInRoom}</p>
+              <p className="text-[15px] font-semibold">{name}</p>
+            </div>
+            <button onClick={onClose} className="rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-semibold">{t.close}</button>
+          </div>
+          <div className="relative flex-1">
+            {loaded ? (
+              <model-viewer
+                src={url}
+                alt={name}
+                ar
+                ar-modes="webxr scene-viewer quick-look"
+                camera-controls
+                auto-rotate
+                shadow-intensity="1"
+                environment-image="neutral"
+                style={{ width: '100%', height: '100%', background: 'transparent' }}
+              />
+            ) : (
+              <div className="grid h-full place-items-center text-[12px] text-white/70">{t.loading}…</div>
+            )}
+          </div>
+          <p className="p-4 text-center text-[10px] leading-relaxed text-white/60">{t.arHint}</p>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+function LoadOverlay({ progress, hue = '#6366f1', name, onReady }) {
+  useEffect(() => {
+    if (progress >= 100) {
+      const t = setTimeout(onReady, 450)
+      return () => clearTimeout(t)
+    }
+  }, [progress, onReady])
+  return (
+    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-4">
+      <div className="absolute inset-0 backdrop-blur-2xl" style={{ background: `radial-gradient(60% 45% at 50% 45%, ${hue}55, transparent 70%)` }} />
+      <div className="relative flex flex-col items-center gap-3">
+        <div className="relative grid h-16 w-16 place-items-center">
+          <svg viewBox="0 0 44 44" className="absolute inset-0 h-full w-full -rotate-90">
+            <circle cx="22" cy="22" r="19" fill="none" stroke="currentColor" strokeOpacity="0.12" strokeWidth="3" />
+            <circle cx="22" cy="22" r="19" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"
+              strokeDasharray={119.4} strokeDashoffset={119.4 - (119.4 * Math.min(100, Math.max(0, progress))) / 100}
+              className="transition-[stroke-dashoffset] duration-300" />
+          </svg>
+          <span className="text-[11px] font-semibold tabular-nums">{Math.round(progress)}%</span>
+        </div>
+        <p className="text-[11px] font-medium tracking-tight text-slate-500 dark:text-slate-400">Loading {name}…</p>
+      </div>
+    </div>
+  )
+}
+
+function DockButton({ icon, label, onClick, active }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`flex flex-col items-center gap-1 rounded-2xl py-2 text-[9px] font-medium leading-tight transition active:scale-95 ${
+        active
+          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+          : 'text-slate-600 hover:bg-black/5 dark:text-slate-300 dark:hover:bg-white/10'
+      }`}
+    >
+      {icon}
+      <span className="tracking-tight">{label}</span>
+    </button>
+  )
+}

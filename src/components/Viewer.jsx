@@ -72,7 +72,8 @@ function HotspotMarker({ spot, dark, onPick }) {
   )
 }
 
-function Scene({ url, theme, autoRotate, view, viewNonce, onMeasure, preset, quality, onFps, hotspots, onPick, focus }) {
+function Scene({ url, theme, autoRotate, view, viewNonce, onMeasure, preset, quality, onFps, hotspots, onPick, focus, spinModel }) {
+  const spinRef = useRef(null)
   const { size, camera } = useThree()
   const controls = useThree((s) => s.controls)
   const goal = useRef(null)
@@ -80,7 +81,7 @@ function Scene({ url, theme, autoRotate, view, viewNonce, onMeasure, preset, qua
   const [bottom, setBottom] = useState(-1)
   const handleMeasure = useCallback((m) => { setBottom(m.bottom); onMeasure?.(m) }, [onMeasure])
 
-  const distance = useMemo(() => (size.width < 640 ? 5.1 : 4.3), [size.width])
+  const distance = useMemo(() => (size.width < 640 ? 5.1 : 4.3) * (spinModel ? 1.45 : 1), [size.width, spinModel])
 
   useEffect(() => {
     const dir = new THREE.Vector3(...(DIRS[view] || DIRS.front)).normalize()
@@ -105,6 +106,7 @@ function Scene({ url, theme, autoRotate, view, viewNonce, onMeasure, preset, qua
 
   useFrame((state, delta) => {
     if (onFps) onFps(delta)
+    if (spinModel && spinRef.current) spinRef.current.rotation.y += delta * 0.55
     const g = goal.current
     if (!g) return
     camera.position.lerp(g, 0.18)
@@ -124,7 +126,9 @@ function Scene({ url, theme, autoRotate, view, viewNonce, onMeasure, preset, qua
       <directionalLight position={[-4, 2.5, -3]} intensity={L.fill} color={dark ? '#9fb4ff' : '#ffffff'} />
       <directionalLight position={[0, -3, 2]} intensity={L.rim} />
       <Suspense fallback={null}>
-        <Model key={url} url={url} onMeasure={handleMeasure} />
+        <group ref={spinRef}>
+          <Model key={url} url={url} onMeasure={handleMeasure} />
+        </group>
         {(hotspots || []).map((h) => (
           <HotspotMarker key={h.id} spot={h} dark={dark} onPick={onPick} />
         ))}
@@ -197,7 +201,7 @@ function RestoreCamera({ initialCamera }) {
   return null
 }
 
-export default function Viewer({ url, theme, autoRotate, view, viewNonce, onMeasure, preset = 'studio', quality = 'high', onFps, onApi, initialCamera, hotspots, onPick, focus }) {
+export default function Viewer({ url, theme, autoRotate, view, viewNonce, onMeasure, preset = 'studio', quality = 'high', onFps, onApi, initialCamera, hotspots, onPick, focus, spinModel }) {
   const L = LIGHTING[preset] || LIGHTING.studio
   return (
     <Canvas
@@ -213,7 +217,7 @@ export default function Viewer({ url, theme, autoRotate, view, viewNonce, onMeas
       <Exposure value={L.exposure} />
       <ApiBridge onApi={onApi} />
       <RestoreCamera initialCamera={initialCamera} />
-      <Scene hotspots={hotspots} onPick={onPick} focus={focus} url={url} theme={theme} autoRotate={autoRotate} view={view} viewNonce={viewNonce} onMeasure={onMeasure} preset={preset} quality={quality} onFps={onFps} />
+      <Scene hotspots={hotspots} onPick={onPick} focus={focus} url={url} theme={theme} autoRotate={autoRotate} view={view} viewNonce={viewNonce} onMeasure={onMeasure} preset={preset} quality={quality} onFps={onFps} spinModel={spinModel} />
       {quality === 'high' && (
       <EffectComposer multisampling={0}>
         <N8AO aoRadius={1.4} intensity={LIGHTING[preset]?.ao ?? 1} quality="performance" halfRes color="#000000" />

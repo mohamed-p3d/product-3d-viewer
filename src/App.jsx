@@ -74,6 +74,8 @@ export default function App() {
 
   const { progress, active: modelLoading } = useProgress()
   const [quality, setQuality] = useState('high')
+  const [spinOff, setSpinOff] = useState(false)
+  const [stalled, setStalled] = useState(false)
   const fps = useRef({ frames: 0, time: 0, slow: 0 })
   const onFps = useCallback((delta) => {
     const a = fps.current
@@ -202,6 +204,23 @@ export default function App() {
   const dark = theme === 'dark'
   const showBar = modelLoading && progress < 100
 
+  // Heavy models (big estimated download) open as a smooth 360 spin instead of the full-quality viewer.
+  const HEAVY_MB = 10
+  const estMb = (b) => (b || 0) / 1048576
+  const heavy = !!active.est && estMb(active.est) > HEAVY_MB
+  const spin = heavy && !spinOff
+  const lightest = useMemo(
+    () => results.filter((r) => r.url !== active.url && r.est).sort((a, b) => a.est - b.est)[0] || null,
+    [results, active.url],
+  )
+
+  // If a model is still loading after 20s, offer the lightest alternative instead of leaving the user waiting.
+  useEffect(() => {
+    if (!modelLoading || progress >= 100) { setStalled(false); return undefined }
+    const t0 = setTimeout(() => setStalled(true), 20000)
+    return () => clearTimeout(t0)
+  }, [modelLoading, progress >= 100])
+
   return (
     <div
       ref={shellRef}
@@ -210,7 +229,7 @@ export default function App() {
       <div className="absolute inset-0">
         <Suspense fallback={null}>
           <ViewerBoundary ar={lang === 'ar'}>
-          <Viewer url={active.url} theme={theme} autoRotate={autoRotate} view={view.name} viewNonce={view.nonce} onMeasure={onMeasure} preset={preset} quality={quality} onFps={onFps} onApi={onApi} initialCamera={initialCamera} hotspots={HOTSPOTS[active.id]} onPick={setSpot} focus={spot?.pos} />
+          <Viewer url={active.url} theme={theme} autoRotate={spin ? false : autoRotate} view={view.name} viewNonce={view.nonce} onMeasure={onMeasure} preset={spin ? 'studio' : preset} quality={spin ? 'low' : quality} onFps={onFps} onApi={onApi} initialCamera={initialCamera} hotspots={spin ? undefined : HOTSPOTS[active.id]} onPick={setSpot} focus={spot?.pos} spinModel={spin} />
           </ViewerBoundary>
         </Suspense>
       </div>
@@ -300,6 +319,44 @@ export default function App() {
           </div>
         </div>
       </div>
+
+      {(spin || stalled) && (
+        <div className="absolute inset-x-3 top-[176px] z-20">
+          <div className="glass mx-auto flex max-w-md items-center gap-2 rounded-2xl px-3 py-2">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[9px] font-bold text-white">360</span>
+            <div className="min-w-0 flex-1 leading-tight">
+              <p className="text-[11px] font-semibold">
+                {spin
+                  ? (lang === 'ar' ? 'وضع 360° — الموديل ده تقيل' : '360° mode — heavy model')
+                  : (lang === 'ar' ? 'الموديل ده بياخد وقت' : 'This model is slow to load')}
+              </p>
+              <p className="mt-0.5 text-[9.5px] text-slate-500 dark:text-slate-400">
+                {spin
+                  ? (lang === 'ar' ? `بيتحرك لوحده بسلاسة (≈${estMb(active.est).toFixed(0)} ميجا)` : `Auto-spins smoothly (≈${estMb(active.est).toFixed(0)} MB)`)
+                  : (lang === 'ar' ? 'تقدر تجرّب نتيجة أخف' : 'You can try a lighter result')}
+              </p>
+            </div>
+            {lightest ? (
+              <button
+                type="button"
+                onClick={() => { selectResult(lightest); setStalled(false) }}
+                className="shrink-0 rounded-full bg-slate-900 px-3 py-1.5 text-[10px] font-semibold text-white dark:bg-white dark:text-slate-900"
+              >
+                {lang === 'ar' ? `أخف: ${estMb(lightest.est).toFixed(1)} ميجا` : `Lighter: ${estMb(lightest.est).toFixed(1)} MB`}
+              </button>
+            ) : null}
+            {spin ? (
+              <button
+                type="button"
+                onClick={() => setSpinOff(true)}
+                className="shrink-0 rounded-full border border-black/10 px-2.5 py-1.5 text-[10px] font-medium dark:border-white/20"
+              >
+                {lang === 'ar' ? 'الجودة الكاملة' : 'Full quality'}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      )}
 
       <InfoPanel open={infoOpen} product={active} onClose={() => setInfoOpen(false)} t={t} />
 

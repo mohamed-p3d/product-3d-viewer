@@ -809,7 +809,8 @@ export default function App() {
 
       {turntable && (
         <div className="absolute inset-x-3 bottom-[320px] z-20">
-          <div className="glass mx-auto flex max-w-md items-start gap-2 overflow-hidden rounded-2xl px-3 py-2">
+          <div className="glass mx-auto flex max-w-md flex-col gap-1.5 overflow-hidden rounded-2xl px-3 py-2">
+            <div className="flex items-center gap-2">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[9px] font-bold text-white">360</span>
             <div className="min-w-0 flex-1 leading-tight">
               <p className="break-words text-[11px] font-semibold leading-snug">
@@ -823,12 +824,13 @@ export default function App() {
                   : (lang === 'ar' ? 'مفيش موديل 3D للمنتج ده، فبنلفّ صوره.' : 'No 3D model, so its photos turn instead.')}
               </p>
             </div>
+            </div>
             {turntable.sourceUrl ? (
               <a
                 href={turntable.sourceUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="shrink-0 rounded-full border border-black/10 px-2.5 py-1.5 text-[10px] font-medium dark:border-white/20"
+                className="self-start rounded-full border border-black/10 px-2.5 py-1 text-[10px] font-medium dark:border-white/20"
               >
                 {lang === 'ar' ? 'المصدر' : 'Source'}
               </a>

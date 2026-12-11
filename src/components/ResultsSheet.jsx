@@ -1,5 +1,18 @@
 import { AnimatePresence, motion } from 'framer-motion'
 
+
+function estMb(bytes) {
+  if (!bytes) return '—'
+  return (bytes / 1048576).toFixed(1)
+}
+
+// green = light enough to load fast on a phone, amber = mid, red = heavy
+function weightDot(bytes) {
+  const mb = (bytes || 0) / 1048576
+  const color = mb <= 6 ? 'bg-emerald-400' : mb <= 16 ? 'bg-amber-400' : 'bg-rose-400'
+  return `mr-1 inline-block h-[5px] w-[5px] rounded-full align-middle ${color}`
+}
+
 export default function ResultsSheet({ open, results, activeId, onSelect, onClose, mode, query, t }) {
   return (
     <AnimatePresence>
@@ -41,6 +54,12 @@ export default function ResultsSheet({ open, results, activeId, onSelect, onClos
                   <div className="px-1.5 py-1.5">
                     <p className="line-clamp-1 text-[10px] font-semibold leading-tight">{r.name}</p>
                     <p className="mt-0.5 line-clamp-1 text-[9px] text-slate-500 dark:text-slate-400">{t['source' + (r.source === 'sketchfab' ? 'Sketchfab' : r.source === 'ai' ? 'Ai' : 'Demo')]}</p>
+                    {r.faces ? (
+                      <p className="mt-0.5 line-clamp-1 text-[9px] tabular-nums text-slate-400 dark:text-slate-500">
+                        <span className={weightDot(r.est)} />
+                        {r.faces.toLocaleString('en-US')} · ≈{estMb(r.est)} MB
+                      </p>
+                    ) : null}
                   </div>
                 </button>
               ))}

@@ -16,7 +16,10 @@ export async function searchModels(query) {
     throw new Error(`Search failed (${r.status}) ${body.slice(0, 120)}`)
   }
   const data = await r.json()
-  return { mode: 'live', results: data.results || [], cached: data.cached || null }
+  const abs = (u) => (typeof u === 'string' && u.startsWith('/') ? cfg.apiBase + u : u)
+  const results = (data.results || []).map((x) => ({ ...x, url: abs(x.url) }))
+  const cached = data.cached ? { ...data.cached, url: abs(data.cached.url) } : null
+  return { mode: 'live', results, cached }
 }
 
 export async function generateModel(query) {
@@ -28,7 +31,11 @@ export async function generateModel(query) {
     body: JSON.stringify({ query }),
   })
   if (!r.ok) throw new Error(`Generation failed (${r.status})`)
-  return r.json()
+  const out = await r.json()
+  const abs = (u) => (typeof u === 'string' && u.startsWith('/') ? cfg.apiBase + u : u)
+  if (out && out.url) out.url = abs(out.url)
+  if (out && out.cached && out.cached.url) out.cached.url = abs(out.cached.url)
+  return out
 }
 
 export async function fetchProductInfo(product) {

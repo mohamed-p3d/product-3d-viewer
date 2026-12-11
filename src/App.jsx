@@ -1,8 +1,26 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useProgress } from '@react-three/drei'
 
 const Viewer = lazy(() => import('./components/Viewer'))
+
+class ViewerBoundary extends Component {
+  constructor(props) { super(props); this.state = { err: null } }
+  static getDerivedStateFromError(err) { return { err } }
+  componentDidCatch(err) { console.warn('viewer failed', err) }
+  render() {
+    if (this.state.err) {
+      return (
+        <div className="viewer-error">
+          <p>{this.props.ar ? 'الموديل ده مش راضي يفتح. جرّب نتيجة تانية من البحث.' : "This model didn't load. Try another result."}</p>
+          <button type="button" onClick={() => this.setState({ err: null })}>{this.props.ar ? 'إعادة المحاولة' : 'Retry'}</button>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
+
 import SearchBar from './components/SearchBar'
 import ResultsSheet, { sourceLabel } from './components/ResultsSheet'
 import InfoPanel from './components/InfoPanel'
@@ -191,7 +209,9 @@ export default function App() {
     >
       <div className="absolute inset-0">
         <Suspense fallback={null}>
+          <ViewerBoundary ar={lang === 'ar'}>
           <Viewer url={active.url} theme={theme} autoRotate={autoRotate} view={view.name} viewNonce={view.nonce} onMeasure={onMeasure} preset={preset} quality={quality} onFps={onFps} onApi={onApi} initialCamera={initialCamera} hotspots={HOTSPOTS[active.id]} onPick={setSpot} focus={spot?.pos} />
+          </ViewerBoundary>
         </Suspense>
       </div>
 

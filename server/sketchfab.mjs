@@ -1,4 +1,4 @@
-import { rank } from './score.mjs'
+import { rank, estBytes } from './score.mjs'
 
 const API = 'https://api.sketchfab.com/v3'
 const TOKEN = process.env.SKETCHFAB_TOKEN || ''
@@ -27,6 +27,7 @@ export async function searchSketchfab(query) {
     brand: m.user?.displayName || 'Sketchfab',
     thumb: pickThumb(m.thumbnails),
     faces: m.faceCount || 0,
+    est: estBytes(m.faceCount || 0),
     likes: m.likeCount || 0,
     license: m.license?.label || m.license?.slug || '',
     pbr: m.isAgeRestricted === false,

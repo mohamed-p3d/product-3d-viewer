@@ -17,10 +17,17 @@ export function nameMatch(query, name) {
 
 export function faceScore(faces) {
   if (!faces) return 0.4
-  if (faces >= 20000 && faces <= 300000) return 1
-  if (faces < 20000) return 0.55 + (faces / 20000) * 0.45
-  if (faces <= 600000) return 1 - (faces - 300000) / 600000
-  return 0.15
+  // Sweet spot for a phone browser: detailed enough to look real, small enough to load fast.
+  if (faces >= 4000 && faces <= 45000) return 1
+  if (faces < 4000) return 0.6 + (faces / 4000) * 0.4
+  if (faces <= 90000) return 1 - ((faces - 45000) / 45000) * 0.35
+  if (faces <= 200000) return 0.65 - ((faces - 90000) / 110000) * 0.45
+  return 0.12
+}
+
+// Rough download weight from face count (~480 bytes per face after compression).
+export function estBytes(faces) {
+  return Math.round((faces || 0) * 480)
 }
 
 export function scoreCandidate(c, query) {

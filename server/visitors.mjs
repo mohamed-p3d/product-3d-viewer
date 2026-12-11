@@ -1,5 +1,7 @@
 // Visitor book + wishlist + view counters, on Upstash Redis (REST, no client library).
 // Everything here runs server-side: the browser never sees the Redis token.
+import { notifyRegistration, notifyPicks } from './mailer.mjs'
+
 const BASE = process.env.UPSTASH_REDIS_REST_URL || ''
 const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || ''
 
@@ -82,6 +84,15 @@ export async function createVisitor({ first, last, device }) {
     ['ZADD', 'visitors', String(now), id],
     ['INCR', 'visitors:count'],
   ])
+  // Tell the owner about every new visitor. A slow or broken mail never fails a signup.
+  try {
+    await Promise.race([
+      notifyRegistration({ site: getNs(), visitor: rec }),
+      new Promise((resolve) => setTimeout(() => resolve({ skipped: 'timeout' }), 2500)),
+    ])
+  } catch {
+    /* best effort */
+  }
   return rec
 }
 
@@ -119,13 +130,29 @@ export async function getVisitor(id) {
   }
 }
 
-export async function recordView(visitorId, productId) {
+export async function recordView(visitorId, productId, productName = '') {
   const pid = clean(productId, 80)
   if (!pid) return null
   const cmds = [['ZINCRBY', 'products:views', '1', pid]]
   const v = await getVisitor(visitorId)
   if (v) cmds.push(['HINCRBY', `views:${v.id}`, pid, '1'])
+  if (v && productName) cmds.push(['HSET', `viewnames:${v.id}`, pid, clean(productName, 120)])
   await pipeline(cmds)
+  if (v) {
+    try {
+      const count = Number(await cmd('HLEN', `views:${v.id}`))
+      if (count >= 3) {
+        const names = (await cmd('HGETALL', `viewnames:${v.id}`)) || []
+        const byId = {}
+        for (let i = 0; i < names.length; i += 2) byId[names[i]] = names[i + 1]
+        const ids = (await cmd('HKEYS', `views:${v.id}`)) || []
+        const list = ids.slice(0, 3).map((x) => byId[x] || x)
+        await notifyPicks({ site: getNs(), visitor: v, products: list })
+      }
+    } catch {
+      /* notification is best effort */
+    }
+  }
   return { ok: true }
 }
 

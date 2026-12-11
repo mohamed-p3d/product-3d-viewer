@@ -172,7 +172,7 @@ export async function handle(req, res) {
 
     if (p === '/api/view' && req.method === 'POST') {
       const body = await readBody(req)
-      await recordView(body.visitorId, body.productId)
+      await recordView(body.visitorId, body.productId, body.productName)
       return json(res, 200, { ok: true })
     }
 

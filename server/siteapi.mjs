@@ -94,7 +94,7 @@ export async function handleSite(req, res, url, p, json, readBody) {
   }
 
   if (p === '/api/s2/view' && req.method === 'POST') {
-    await recordView(body.visitorId, body.productId)
+    await recordView(body.visitorId, body.productId, body.productName)
     return json(res, 200, { ok: true })
   }
 

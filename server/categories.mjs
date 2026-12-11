@@ -1,7 +1,23 @@
 // Server-side gate for what may appear in the store. A wrong product is worse than a
 // missing one, so every title is classified before it can reach the UI.
 
-export const ELECTRONICS_CATEGORIES = ['phones', 'laptops', 'headphones', 'watches', 'tablets', 'tvs', 'cameras', 'speakers']
+export const ELECTRONICS_CATEGORIES = ['phones', 'laptops', 'mice', 'keyboards', 'headphones', 'monitors', 'power', 'tablets', 'watches', 'speakers', 'cameras']
+
+// eBay (EBAY_US) leaf category ids for the store's own categories. The Browse call is
+// restricted to these, so a search can never come back with a sofa or a board game.
+export const EBAY_CATEGORY_IDS = {
+  phones: ['9355'],
+  laptops: ['177'],
+  mice: ['152539'],
+  keyboards: ['33963'],
+  headphones: ['112529'],
+  monitors: ['80053', '11071'],
+  power: ['48619', '176988'],
+  tablets: ['171485'],
+  watches: ['178893'],
+  speakers: ['14990'],
+  cameras: ['625'],
+}
 
 const RULES = {
   phones: ['phone', 'smartphone', 'iphone', 'galaxy s', 'galaxy z', 'pixel', 'oneplus', 'xiaomi 1', 'redmi', 'poco', 'oppo', 'vivo', 'honor', 'nothing phone', 'p60', 'mate '],
@@ -9,7 +25,10 @@ const RULES = {
   headphones: ['headphone', 'headset', 'earbud', 'earphone', 'airpods', 'buds', 'wh-1000', 'wf-1000', 'quietcomfort', 'momentum', 'beats', 'freebuds', 'soundcore', 'liberty'],
   watches: ['watch', 'smartwatch', 'apple watch', 'galaxy watch', 'garmin', 'forerunner', 'fenix', 'amazfit', 'band '],
   tablets: ['tablet', 'ipad', 'galaxy tab', 'matepad', 'pad 6', 'pad 7', 'lenovo tab', 'surface pro', 'surface go'],
-  tvs: ['tv', 'television', 'oled', 'qled', 'neo qled', 'bravia', 'smart tv', 'projector'],
+  monitors: ['monitor', 'display', 'tv', 'television', 'oled', 'qled', 'neo qled', 'bravia', 'smart tv', 'projector', 'ultrawide'],
+  mice: ['mouse', 'mice', 'trackball', 'gaming mouse', 'mx master', 'mx anywhere'],
+  keyboards: ['keyboard', 'keypad', 'keychron', 'mechanical keyboard', 'magic keyboard'],
+  power: ['power bank', 'powerbank', 'battery', 'batteries', 'charger', 'charging station', 'gan', 'magsafe battery', 'portable charger', 'power station'],
   cameras: ['camera', 'dslr', 'mirrorless', 'eos', 'alpha ', 'lumix', 'fujifilm x', 'gopro', 'hero 1', 'lens', 'instax', 'dji osmo', 'pocket 3'],
   speakers: ['speaker', 'soundbar', 'boombox', 'homepod', 'sonos', 'jbl', 'partybox', 'soundlink', 'emberton', 'willen', 'stanmore', 'acton', 'charge 5', 'flip 6', 'echo '],
 }

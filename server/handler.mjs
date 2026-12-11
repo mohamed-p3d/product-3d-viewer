@@ -8,7 +8,7 @@ import { productInfo, imageFile, streamImage } from './productinfo.mjs'
 import { createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore, requestApproval, decide, cacheGet, cacheSet, recordVisit, setPicks, removeVisitor, listProducts, saveProduct, deleteProduct, hideProduct } from './visitors.mjs'
 import { ask as askAssistant, hasAssistant } from './assistant.mjs'
 import { searchEbay, hasEbay } from './ebay.mjs'
-import { allowed } from './categories.mjs'
+import { allowed, EBAY_CATEGORY_IDS } from './categories.mjs'
 import { deriveBrand } from './score.mjs'
 
 // A visitor name is letters (Arabic or Latin) plus spaces, hyphens and apostrophes.
@@ -30,11 +30,13 @@ const CATEGORY_SEEDS = {
   headphones: ['Sony WH-1000XM5', 'Bose QuietComfort Ultra', 'AirPods Max', 'Sennheiser Momentum 4', 'Beats Studio Pro', 'Marshall Major V'],
   watches: ['Apple Watch Series 9', 'Samsung Galaxy Watch 6', 'Garmin Forerunner 265', 'Huawei Watch GT 4', 'Amazfit GTR 4'],
   tablets: ['iPad Pro 11', 'iPad Air 11', 'Samsung Galaxy Tab S9', 'Xiaomi Pad 6', 'Lenovo Tab P12'],
-  tvs: ['LG OLED evo C3', 'Samsung Neo QLED 4K', 'Sony Bravia X90L', 'TCL QM8', 'Hisense U8K'],
+  monitors: ['LG UltraGear 27', 'Dell UltraSharp U2723QE', 'Samsung Odyssey G7', 'LG OLED evo C4', 'Sony Bravia X90L'],
+  mice: ['Logitech MX Master 3S', 'Razer DeathAdder V3', 'Logitech G Pro X Superlight'],
+  keyboards: ['Keychron K2', 'Logitech MX Keys S', 'Apple Magic Keyboard', 'Razer Huntsman Mini'],
+  power: ['Anker 737 Power Bank', 'Anker MagGo Power Bank', 'UGREEN Nexode 100W', 'Anker 622 Magnetic Battery'],
   cameras: ['Canon EOS R6 Mark II', 'Sony Alpha 7 IV', 'Nikon Z6 III', 'Fujifilm X-T5', 'Panasonic Lumix S5 II', 'GoPro HERO12 Black'],
   speakers: ['Sonos Era 300', 'JBL Charge 5', 'Marshall Emberton II', 'Bose SoundLink Flex', 'HomePod mini', 'Sonos Era 100'],
-  gaming: ['PlayStation 5 Slim', 'Xbox Series X', 'Nintendo Switch OLED', 'Steam Deck OLED'],
-  home: ['Dyson V15 Detect', 'Philips Airfryer XXL', 'Nespresso Vertuo Next', 'Roborock Q8 Max'],
+
 }
 
 const NAME_RE = /^[\p{L}][\p{L}\s'’\-]{1,39}$/u
@@ -226,7 +228,7 @@ export async function handle(req, res) {
       // marketplace-hosted images. Falls through to the page crawler if it fails.
       if (hasEbay()) {
         try {
-          const settled = await Promise.allSettled(seeds.slice(0, 4).map((name) => searchEbay(name, 4)))
+          const settled = await Promise.allSettled(seeds.slice(0, 4).map((name) => searchEbay(name, 4, EBAY_CATEGORY_IDS[cat] || [])))
           const items = settled
             .filter((r) => r.status === 'fulfilled')
             .flatMap((r) => r.value.items)
@@ -273,7 +275,7 @@ export async function handle(req, res) {
       const q = (url.searchParams.get('q') || '').trim().slice(0, 80)
       if (!q) return json(res, 400, { error: 'q is required' })
       try {
-        const out = await searchEbay(q, Number(url.searchParams.get('limit') || 12))
+        const out = await searchEbay(q, Number(url.searchParams.get('limit') || 12), EBAY_CATEGORY_IDS[(url.searchParams.get('cat') || '').toLowerCase()] || [])
         return json(res, 200, { configured: true, query: q, count: out.items.length, cached: out.cached, items: out.items })
       } catch (err) {
         return json(res, 502, { configured: true, error: String(err.message || err), items: [] })

@@ -494,12 +494,15 @@ export default function App() {
   const CATS = [
     { id: 'phones', ar: 'موبايلات', en: 'Phones' },
     { id: 'laptops', ar: 'لابتوبات', en: 'Laptops' },
-    { id: 'headphones', ar: 'سماعات', en: 'Headphones' },
-    { id: 'watches', ar: 'ساعات', en: 'Watches' },
+    { id: 'mice', ar: 'ماوسات', en: 'Mice' },
+    { id: 'keyboards', ar: 'كيبوردات', en: 'Keyboards' },
+    { id: 'headphones', ar: 'سماعات (هيدفون)', en: 'Headphones' },
+    { id: 'monitors', ar: 'شاشات', en: 'Monitors' },
+    { id: 'power', ar: 'بطاريات وباور بانك', en: 'Batteries & Power Banks' },
     { id: 'tablets', ar: 'تابلت', en: 'Tablets' },
-    { id: 'tvs', ar: 'تلفزيونات', en: 'TVs' },
-    { id: 'cameras', ar: 'كاميرات', en: 'Cameras' },
+    { id: 'watches', ar: 'ساعات', en: 'Watches' },
     { id: 'speakers', ar: 'سبيكرات', en: 'Speakers' },
+    { id: 'cameras', ar: 'كاميرات', en: 'Cameras' },
   ]
 
   if (category) {

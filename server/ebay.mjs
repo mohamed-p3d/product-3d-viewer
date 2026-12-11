@@ -59,7 +59,7 @@ function toProduct(item) {
 }
 
 // Search eBay for a query. Returns { items, cached }.
-export async function searchEbay(q, limit = 12) {
+export async function searchEbay(q, limit = 12, categoryIds = []) {
   const query = String(q || '').trim()
   if (!query) return { items: [], cached: false }
   const key = `ebay:q:${query.toLowerCase()}:${limit}`
@@ -72,6 +72,8 @@ export async function searchEbay(q, limit = 12) {
     limit: String(Math.min(Math.max(limit, 1), 50)),
     filter: 'buyingOptions:{FIXED_PRICE},conditions:{NEW}',
   })
+  // Restrict to the store's own electronics categories when we know them.
+  if (Array.isArray(categoryIds) && categoryIds.length) params.set('category_ids', categoryIds.join(','))
   const res = await fetch(`${BROWSE}?${params}`, {
     headers: {
       Authorization: `Bearer ${tokenValue}`,

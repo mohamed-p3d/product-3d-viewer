@@ -34,6 +34,7 @@ import { searchModels, fetchProductInfo } from './lib/api'
 import { LIGHTING_LIST } from './lib/lighting'
 import { STRINGS, detectLang } from './lib/i18n'
 import { CATALOG } from './lib/catalog'
+import { detectCapabilities, nextTierDown } from './lib/perf'
 
 const VIEWS = [
   { id: 'front', label: 'Front' },
@@ -84,25 +85,92 @@ export default function App() {
   const reqId = useRef(0)
 
   const { progress, active: modelLoading } = useProgress()
-  const [quality, setQuality] = useState('high')
+  // Capability tier decided at load from WebGL2, GPU string, memory, cores and DPR.
+  const [caps] = useState(() => detectCapabilities())
+  const [tier, setTier] = useState(caps.tier)
+  const [viewMode, setViewMode] = useState(null)
+  const quality = tier === 'high' ? 'high' : 'low'
+  const can3d = !!caps.webgl2 && tier !== 'photos'
+  const no3dReason = !caps.webgl2
+    ? (lang === 'ar' ? 'المتصفح مش بيدعم WebGL' : 'This browser has no WebGL')
+    : (lang === 'ar' ? 'الجهاز ضعيف للـ3D' : 'This device is too weak for 3D')
+  const stage = viewMode || (can3d ? '3d' : 'photo')
   const [spinOff, setSpinOff] = useState(false)
   const [turntable, setTurntable] = useState(null)
   const [stalled, setStalled] = useState(false)
   const fps = useRef({ frames: 0, time: 0, slow: 0 })
+  const gotFrame = useRef(false)
+  const dropTier = useCallback((why) => {
+    setTier((cur) => {
+      const next = nextTierDown(cur)
+      if (next !== cur) console.info(`[p3d] quality tier ${cur} -> ${next} (${why})`)
+      return next
+    })
+  }, [])
   const onFps = useCallback((delta) => {
+    gotFrame.current = true
     const a = fps.current
     a.frames += 1
     a.time += delta
     if (a.time >= 1) {
       const value = a.frames / a.time
-      a.slow = value < 30 ? a.slow + 1 : 0
-      if (a.slow >= 2) setQuality('low')
+      a.slow = value < 20 ? a.slow + 1 : 0
+      // Only step down while there is a lower rendering tier; photos is reserved for
+      // a hard failure (no WebGL, lost context, or a stage that never draws).
+      if (a.slow >= 3) { a.slow = 0; setTier((cur) => (cur === 'high' ? 'mid' : cur)) }
       a.frames = 0
       a.time = 0
     }
-  }, [])
+  }, [dropTier])
+
+  // Safety net: if the stage never draws, or WebGL dies mid-session, show the
+  // product's official photos with a short line explaining why.
+  const fallbackToPhotos = useCallback(async (reason, silent) => {
+    const name = active?.name || ''
+    let images = []
+    let sourceUrl = ''
+    if (name) {
+      const info = await fetchProductInfo({ name, official: OFFICIAL_LINKS[name.toLowerCase().trim()] }).catch(() => null)
+      images = (info?.images || []).filter(Boolean)
+      sourceUrl = info?.source?.url || ''
+    }
+    if (!images.length) return
+    const msg = {
+      weak: lang === 'ar' ? 'جهازك مش بيقدر يشغّل 3D بسلاسة، فبنعرض صور المنتج الرسمية.' : 'This device cannot run 3D smoothly, so here are the official product photos.',
+      lost: lang === 'ar' ? 'الرسم 3D اتقطع في النص، فبنعرض صور المنتج بدالها.' : 'The 3D view dropped out, so here are the official product photos.',
+      slow: lang === 'ar' ? 'الموديل 3D مفتحش في الوقت المناسب، فبنعرض صور المنتج بدالها.' : 'The 3D model did not open in time, so here are the official photos.',
+    }[reason] || ''
+    setTurntable({ name, pageTitle: name, images, sourceUrl, sourceType: 'official', reason: msg })
+    if (!silent) setViewMode('photo')
+  }, [active, lang])
+
+  useEffect(() => {
+    if (turntable || !active?.name) return undefined
+    const t = setTimeout(() => { fallbackToPhotos('', true) }, 2500)
+    return () => clearTimeout(t)
+  }, [active?.id, active?.name, turntable, fallbackToPhotos])
+
+  useEffect(() => {
+    if (stage === '3d' || turntable) return
+    fallbackToPhotos(tier === 'photos' ? 'weak' : '')
+  }, [stage, tier, turntable, fallbackToPhotos])
+
+  useEffect(() => {
+    if (tier === 'photos' || turntable) return
+    gotFrame.current = false
+    const timer = setTimeout(() => { if (!gotFrame.current) fallbackToPhotos('slow') }, 12000)
+    return () => clearTimeout(timer)
+  }, [active?.id, tier, turntable, fallbackToPhotos])
 
   const t = STRINGS[lang]
+  useEffect(() => {
+    document.documentElement.dataset.tier = tier
+    document.documentElement.dataset.tier0 = caps.tier
+    document.documentElement.dataset.mode = stage
+    document.documentElement.dataset.gpu = String(caps.gpu || '').slice(0, 60)
+    document.documentElement.dataset.caps = `webgl2=${caps.webgl2};mem=${caps.memory};cores=${caps.cores};dpr=${caps.dpr};score=${caps.score}`
+  }, [tier, caps, stage])
+
 
   useEffect(() => {
     localStorage.setItem('p3d-lang', lang)
@@ -177,6 +245,7 @@ export default function App() {
             // The card shows what the user searched for; the page we read from is credited separately.
             setActive({ id: `photos-${q}`, name: q, source: 'photos', hue: '#6366f1' })
             setSheetOpen(false)
+            setViewMode('360')
           } else if (info && (info.images || []).length === 0 && info.source) {
             // The page was found but nothing on it was a clean studio shot.
             setTurntable(null)
@@ -268,10 +337,14 @@ export default function App() {
       className="relative h-full w-full overflow-hidden bg-[#eef0f5] text-slate-900 transition-colors duration-500 dark:bg-[#07080b] dark:text-slate-100"
     >
       <div className="absolute inset-0">
-        {turntable ? <Turntable images={turntable.images} name={turntable.name} single={turntable.images.length < 3} /> : (
+        {stage !== '3d' || !can3d ? (turntable ? (
+          <Turntable images={turntable.images} name={turntable.name} single={stage === 'photo' || turntable.images.length < 3} reason={turntable.reason} />
+        ) : (
+          <div className="stage-fallback"><p>{lang === 'ar' ? 'بنجهّز صور المنتج…' : 'Loading the product photos…'}</p></div>
+        )) : (
         <Suspense fallback={null}>
           <ViewerBoundary ar={lang === 'ar'}>
-          <Viewer url={active.url} theme={theme} autoRotate={spin ? false : autoRotate} view={view.name} viewNonce={view.nonce} onMeasure={onMeasure} preset={spin ? 'studio' : preset} quality={spin ? 'low' : quality} onFps={onFps} onApi={onApi} initialCamera={initialCamera} hotspots={spin ? undefined : HOTSPOTS[active.id]} onPick={setSpot} focus={spot?.pos} spinModel={spin} />
+          <Viewer url={active.url} theme={theme} autoRotate={spin ? false : autoRotate} view={view.name} viewNonce={view.nonce} onMeasure={onMeasure} preset={spin ? 'studio' : preset} quality={spin ? 'low' : quality} onFps={onFps} onApi={onApi} onContextLost={() => dropTier('context lost')} initialCamera={initialCamera} hotspots={spin ? undefined : HOTSPOTS[active.id]} onPick={setSpot} focus={spot?.pos} spinModel={spin} />
           </ViewerBoundary>
         </Suspense>
         )}
@@ -322,6 +395,30 @@ export default function App() {
           </div>
         </div>
         <SearchBar value={query} onChange={setQuery} onSubmit={() => {}} loading={searching} placeholder={t.searchPlaceholder} />
+        <div className="modes" role="group" aria-label={lang === 'ar' ? 'طريقة العرض' : 'View mode'}>
+          {[
+            { id: '3d', label: '3D', disabled: !can3d, why: no3dReason },
+            { id: '360', label: lang === 'ar' ? 'لفة 360°' : '360°', disabled: !turntable, why: lang === 'ar' ? 'بنجهّز صور المنتج…' : 'Loading photos…' },
+            { id: 'photo', label: lang === 'ar' ? 'صورة' : 'Photo', disabled: !turntable, why: lang === 'ar' ? 'بنجهّز صور المنتج…' : 'Loading photos…' },
+          ].map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={`mode-btn ${stage === m.id ? 'on' : ''}`}
+              disabled={m.disabled}
+              aria-pressed={stage === m.id}
+              title={m.disabled ? m.why : m.label}
+              onClick={() => {
+                if (m.disabled) return
+                setViewMode(m.id)
+                if (m.id !== '3d' && turntable?.reason) setTurntable({ ...turntable, reason: '' })
+              }}
+            >
+              {m.label}
+              {m.disabled ? <span className="mode-why">{m.why}</span> : null}
+            </button>
+          ))}
+        </div>
         <div className="flex gap-1.5">
           {LIGHTING_LIST.map((l) => (
             <button

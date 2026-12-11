@@ -103,3 +103,12 @@ canvas { display: block; }
   color:#eed9a8;
   text-shadow:0 1px 12px rgba(233,203,140,.25),0 1px 0 rgba(0,0,0,.5);
 }
+
+.stage-fallback{position:absolute;inset:0;display:grid;place-items:center;color:#9aa0ab;font-size:12px}
+
+/* View mode switch: always visible, disabled with a reason when unusable */
+.modes{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 104px);z-index:35;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:6px;border-radius:16px;background:rgba(9,12,18,.72);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.07)}
+.mode-btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);color:#cfd6e0;font-size:12px;font-weight:600}
+.mode-btn.on{background:linear-gradient(140deg,#8a6d2f,#c9a25a);color:#161007;border-color:transparent}
+.mode-btn:disabled{opacity:.55}
+.mode-why{font-size:9px;font-weight:500;line-height:1.2;color:#9aa0ab}

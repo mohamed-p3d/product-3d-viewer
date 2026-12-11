@@ -201,7 +201,7 @@ function RestoreCamera({ initialCamera }) {
   return null
 }
 
-export default function Viewer({ url, theme, autoRotate, view, viewNonce, onMeasure, preset = 'studio', quality = 'high', onFps, onApi, initialCamera, hotspots, onPick, focus, spinModel }) {
+export default function Viewer({ url, theme, autoRotate, view, viewNonce, onMeasure, preset = 'studio', quality = 'high', onFps, onApi, initialCamera, hotspots, onPick, focus, spinModel, onContextLost }) {
   const L = LIGHTING[preset] || LIGHTING.studio
   return (
     <Canvas
@@ -210,6 +210,10 @@ export default function Viewer({ url, theme, autoRotate, view, viewNonce, onMeas
       gl={{ antialias: true, preserveDrawingBuffer: true, alpha: false }}
       camera={{ position: [0, 0.35, 5.6], fov: 40, near: 0.1, far: 120 }}
       onCreated={({ gl }) => {
+        gl.domElement.addEventListener('webglcontextlost', (e) => {
+          e.preventDefault()
+          if (onContextLost) onContextLost()
+        })
         gl.toneMapping = THREE.ACESFilmicToneMapping
         gl.outputColorSpace = THREE.SRGBColorSpace
       }}

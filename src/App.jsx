@@ -112,6 +112,9 @@ export default function App() {
   const [category, setCategory] = useState(null)
   // Products the owner adds from the admin panel come from the same API the visitor link reads.
   const [customProducts, setCustomProducts] = useState([])
+  // Ids the owner deleted or that already live in the shared catalogue. The shipped
+  // starter shelf must never resurrect a product the owner removed.
+  const [retired, setRetired] = useState([])
   useEffect(() => {
     let alive = true
     ;(async () => {
@@ -119,7 +122,10 @@ export default function App() {
         const cfg = await getConfig()
         const r = await fetch(`${cfg.apiBase}/api/products`)
         const d = await r.json().catch(() => ({}))
-        if (alive && Array.isArray(d.items)) setCustomProducts(d.items)
+        if (alive && Array.isArray(d.items)) {
+          setCustomProducts(d.items)
+          setRetired([...(d.hidden || []), ...(d.seeded || [])])
+        }
       } catch {
         /* the built-in shelf still works */
       }
@@ -128,7 +134,10 @@ export default function App() {
       alive = false
     }
   }, [])
-  const allProducts = [...customProducts, ...STARTER.filter((p) => !customProducts.some((c) => c.name === p.name))]
+  const allProducts = [
+    ...customProducts,
+    ...STARTER.filter((p) => !retired.includes(p.id) && !customProducts.some((c) => c.name === p.name || c.id === p.id)),
+  ]
   const [lockP, setLockP] = useState(null)
   const [reqState, setReqState] = useState('')
   const [showAdmin, setShowAdmin] = useState(false)

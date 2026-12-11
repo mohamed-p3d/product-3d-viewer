@@ -230,9 +230,10 @@ export async function listProducts() {
       }
     }
     const hidden = (await cmd('SMEMBERS', 'products:hidden')) || []
-    return { items: out, hidden }
+    const seeded = (await cmd('SMEMBERS', 'products:seeded')) || []
+    return { items: out, hidden, seeded }
   } catch {
-    return { items: [], hidden: [] }
+    return { items: [], hidden: [], seeded: [] }
   }
 }
 
@@ -249,11 +250,19 @@ export async function saveProduct(product) {
   }
   if (!rec.name || !rec.images.length) return { error: 'name and image are required' }
   await cmd('HSET', 'products', id, JSON.stringify(rec))
+  // Remember every id that has ever been written, so a seeded starter product
+  // that the owner deletes stays deleted instead of coming back from the bundle.
+  await cmd('SADD', 'products:seeded', id)
+  await cmd('SREM', 'products:hidden', id)
   return rec
 }
 
 export async function deleteProduct(id) {
-  await cmd('HDEL', 'products', String(id))
+  const key = String(id)
+  await cmd('HDEL', 'products', key)
+  // Tombstone: the storefront keeps showing nothing for this id even when the
+  // same product also exists in the shipped starter list.
+  await cmd('SADD', 'products:hidden', key)
   return { deleted: true }
 }
 

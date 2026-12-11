@@ -499,10 +499,8 @@ export default function App() {
     { id: 'headphones', ar: 'سماعات (هيدفون)', en: 'Headphones' },
     { id: 'monitors', ar: 'شاشات', en: 'Monitors' },
     { id: 'power', ar: 'بطاريات وباور بانك', en: 'Batteries & Power Banks' },
-    { id: 'tablets', ar: 'تابلت', en: 'Tablets' },
     { id: 'watches', ar: 'ساعات', en: 'Watches' },
-    { id: 'speakers', ar: 'سبيكرات', en: 'Speakers' },
-    { id: 'cameras', ar: 'كاميرات', en: 'Cameras' },
+    { id: 'accessories', ar: 'اكسسوارات', en: 'Accessories' },
   ]
 
   if (category) {

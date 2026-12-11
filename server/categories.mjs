@@ -1,7 +1,7 @@
 // Server-side gate for what may appear in the store. A wrong product is worse than a
 // missing one, so every title is classified before it can reach the UI.
 
-export const ELECTRONICS_CATEGORIES = ['phones', 'laptops', 'mice', 'keyboards', 'headphones', 'monitors', 'power', 'tablets', 'watches', 'speakers', 'cameras']
+export const ELECTRONICS_CATEGORIES = ['phones', 'laptops', 'mice', 'keyboards', 'headphones', 'monitors', 'power', 'watches', 'accessories', 'tablets', 'speakers', 'cameras']
 
 // eBay (EBAY_US) leaf category ids for the store's own categories. The Browse call is
 // restricted to these, so a search can never come back with a sofa or a board game.
@@ -17,6 +17,7 @@ export const EBAY_CATEGORY_IDS = {
   watches: ['178893'],
   speakers: ['14990'],
   cameras: ['625'],
+  accessories: ['182095', '176984', '123417', '20349'],
 }
 
 const RULES = {
@@ -28,6 +29,7 @@ const RULES = {
   monitors: ['monitor', 'display', 'tv', 'television', 'oled', 'qled', 'neo qled', 'bravia', 'smart tv', 'projector', 'ultrawide'],
   mice: ['mouse', 'mice', 'trackball', 'gaming mouse', 'mx master', 'mx anywhere'],
   keyboards: ['keyboard', 'keypad', 'keychron', 'mechanical keyboard', 'magic keyboard'],
+  accessories: ['cable', 'usb c', 'usb-c', 'adapter', 'adaptor', 'hub', 'docking station', 'dock', 'charger', 'charging case', 'case for', 'sleeve', 'stand', 'stand for', 'magsafe', 'lightning cable', 'hdmi', 'car mount', 'phone holder'],
   power: ['power bank', 'powerbank', 'battery', 'batteries', 'charger', 'charging station', 'gan', 'magsafe battery', 'portable charger', 'power station'],
   cameras: ['camera', 'dslr', 'mirrorless', 'eos', 'alpha ', 'lumix', 'fujifilm x', 'gopro', 'hero 1', 'lens', 'instax', 'dji osmo', 'pocket 3'],
   speakers: ['speaker', 'soundbar', 'boombox', 'homepod', 'sonos', 'jbl', 'partybox', 'soundlink', 'emberton', 'willen', 'stanmore', 'acton', 'charge 5', 'flip 6', 'echo '],

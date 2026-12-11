@@ -295,14 +295,26 @@ function priceFrom(product, html) {
   return null
 }
 
-function galleryFrom(product, html) {
+function galleryFrom(product, html, pageUrl) {
   const urls = []
-  const push = (u) => { if (u && /^https?:/.test(u) && !urls.includes(u)) urls.push(u) }
+  const push = (u) => {
+    if (!u) return
+    let abs = u
+    if (abs.startsWith('//')) abs = `https:${abs}`
+    else if (abs.startsWith('/')) { try { abs = new URL(abs, pageUrl).toString() } catch { return } }
+    if (!/^https?:/.test(abs)) return
+    if (/\.(svg|gif)(\?|$)/i.test(abs)) return
+    if (/sprite|favicon|icon[-_/]|logo|placeholder|1x1|pixel/i.test(abs)) return
+    if (!urls.includes(abs)) urls.push(abs)
+  }
   const imgs = product?.image
   if (Array.isArray(imgs)) imgs.forEach(push)
   else push(imgs)
   for (const m of html.matchAll(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/gi)) push(m[1])
-  return urls.slice(0, 6)
+  // Product galleries usually live in plain <img>/<source> tags, not structured data.
+  for (const m of html.matchAll(/<img[^>]+(?:src|data-src|data-original)=["']([^"']+)["']/gi)) push(m[1])
+  for (const m of html.matchAll(/<source[^>]+srcset=["']([^"',\s]+)/gi)) push(m[1])
+  return urls.slice(0, 14)
 }
 
 
@@ -404,9 +416,9 @@ export async function productInfo({ name, brand: rawBrand, url }) {
       const blocks = jsonLdBlocks(html)
       const product = findProduct(blocks)
       const title = meta(html, 'og:title') || product?.name || name
-      const images = galleryFrom(product, html)
+      const images = galleryFrom(product, html, officialUrl)
       const cachedImgs = []
-      const clean = await cleanImages(images, 6)
+      const clean = await cleanImages(images.slice(0, 8), 6)
       for (const u of clean) {
         const local = proxyImage(u)
         if (!cachedImgs.includes(local)) cachedImgs.push(local)

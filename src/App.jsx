@@ -28,6 +28,7 @@ import HotspotCard from './components/HotspotCard'
 import { HOTSPOTS } from './lib/specs'
 import CompareSheet from './components/CompareSheet'
 import Turntable from './components/Turntable'
+import { OFFICIAL_LINKS } from './lib/officialLinks'
 import { AutoRotateIcon, CameraIcon, ExpandIcon, InfoIcon, MoonIcon, ResetIcon, ShareIcon, SunIcon } from './components/Icons'
 import { searchModels, fetchProductInfo } from './lib/api'
 import { LIGHTING_LIST } from './lib/lighting'
@@ -162,7 +163,7 @@ export default function App() {
           // No usable 3D model for this product: show its official photos as a 360° turntable
           // instead of a dead end. Nothing is generated and no key is involved.
           setError('')
-          const info = await fetchProductInfo({ name: q }).catch(() => null)
+          const info = await fetchProductInfo({ name: q, official: OFFICIAL_LINKS[q.toLowerCase().trim()] }).catch(() => null)
           if (id !== reqId.current) return
           const pics = (info?.images || []).filter(Boolean)
           if (pics.length && sharesWord(q, info.pageTitle || '')) {
@@ -267,7 +268,7 @@ export default function App() {
       className="relative h-full w-full overflow-hidden bg-[#eef0f5] text-slate-900 transition-colors duration-500 dark:bg-[#07080b] dark:text-slate-100"
     >
       <div className="absolute inset-0">
-        {turntable ? <Turntable images={turntable.images} name={turntable.name} /> : (
+        {turntable ? <Turntable images={turntable.images} name={turntable.name} single={turntable.images.length < 3} /> : (
         <Suspense fallback={null}>
           <ViewerBoundary ar={lang === 'ar'}>
           <Viewer url={active.url} theme={theme} autoRotate={spin ? false : autoRotate} view={view.name} viewNonce={view.nonce} onMeasure={onMeasure} preset={spin ? 'studio' : preset} quality={spin ? 'low' : quality} onFps={onFps} onApi={onApi} initialCamera={initialCamera} hotspots={spin ? undefined : HOTSPOTS[active.id]} onPick={setSpot} focus={spot?.pos} spinModel={spin} />
@@ -370,7 +371,11 @@ export default function App() {
           <div className="glass mx-auto flex max-w-md items-center gap-2 rounded-2xl px-3 py-2">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[9px] font-bold text-white">360</span>
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="text-[11px] font-semibold">{lang === 'ar' ? 'وضع 360° — صور المنتج الرسمية' : '360° mode — official product photos'}</p>
+              <p className="text-[11px] font-semibold">
+                {turntable.images.length >= 3
+                  ? (lang === 'ar' ? 'وضع 360° — صور المنتج الرسمية' : '360° mode — official product photos')
+                  : (lang === 'ar' ? 'صورة المنتج — مفيش موديل 3D' : 'Product photo — no 3D model')}
+              </p>
               <p className="mt-0.5 text-[9.5px] text-slate-500 dark:text-slate-400">
                 {turntable.pageTitle
                   ? (lang === 'ar' ? `صور من: ${turntable.pageTitle}` : `Photos from: ${turntable.pageTitle}`)

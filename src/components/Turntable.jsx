@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
  * design instead of a pasted white rectangle on the dark stage. Frames crossfade while each
  * one turns slightly, so it reads as one object rotating rather than a slideshow.
  */
-export default function Turntable({ images, name }) {
+export default function Turntable({ images, name, single }) {
   const frames = useMemo(
     () =>
       (images || [])
@@ -20,6 +20,7 @@ export default function Turntable({ images, name }) {
         .slice(0, 6),
     [images],
   )
+  const framesToUse = single ? frames.slice(0, 1) : frames
   const [index, setIndex] = useState(0)
   const [loaded, setLoaded] = useState(0)
 
@@ -29,17 +30,17 @@ export default function Turntable({ images, name }) {
   }, [frames.join('|')])
 
   useEffect(() => {
-    if (frames.length < 2) return undefined
+    if (framesToUse.length < 2) return undefined
     const id = setInterval(() => setIndex((i) => (i + 1) % frames.length), 2200)
     return () => clearInterval(id)
-  }, [frames.length])
+  }, [framesToUse.length])
 
-  if (!frames.length) return null
+  if (!framesToUse.length) return null
 
   return (
     <div className="tt-stage">
       <div className="tt-plate">
-        {frames.map((src, k) => (
+        {framesToUse.map((src, k) => (
           <div key={`${src}-${k}`} className={`tt-frame ${k === index ? 'on' : ''}`}>
             <img
               src={src}
@@ -51,9 +52,9 @@ export default function Turntable({ images, name }) {
         ))}
       </div>
       <div className="tt-disc" aria-hidden="true" />
-      {frames.length > 1 && (
+      {!single && framesToUse.length > 1 && (
         <div className="tt-dots" aria-hidden="true">
-          {frames.map((src, k) => (
+          {framesToUse.map((src, k) => (
             <span key={src + k} className={k === index ? 'on' : ''} />
           ))}
         </div>

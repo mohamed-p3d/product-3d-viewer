@@ -50,7 +50,7 @@ const cors = {
 
 function json(res, code, body) {
   const payload = JSON.stringify(body)
-  res.writeHead(code, { ...cors, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) })
+  res.writeHead(code, { ...cors, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload), 'Cache-Control': 'no-store, max-age=0' })
   res.end(payload)
 }
 

@@ -22,7 +22,7 @@ export const EBAY_CATEGORY_IDS = {
 const RULES = {
   phones: ['phone', 'smartphone', 'iphone', 'galaxy s', 'galaxy z', 'pixel', 'oneplus', 'xiaomi 1', 'redmi', 'poco', 'oppo', 'vivo', 'honor', 'nothing phone', 'p60', 'mate '],
   laptops: ['laptop', 'notebook', 'macbook', 'thinkpad', 'ideapad', 'zenbook', 'vivobook', 'xps', 'spectre', 'pavilion', 'chromebook', 'matebook', 'surface laptop'],
-  headphones: ['headphone', 'headset', 'earbud', 'earphone', 'airpods', 'buds', 'wh-1000', 'wf-1000', 'quietcomfort', 'momentum', 'beats', 'freebuds', 'soundcore', 'liberty'],
+  headphones: ['headphone', 'headset', 'earbud', 'earphone', 'airpods', 'buds', 'wh 1000', 'wf 1000', '1000xm', '1000xm5', 'quietcomfort', 'momentum', 'beats', 'freebuds', 'soundcore', 'liberty'],
   watches: ['watch', 'smartwatch', 'apple watch', 'galaxy watch', 'garmin', 'forerunner', 'fenix', 'amazfit', 'band '],
   tablets: ['tablet', 'ipad', 'galaxy tab', 'matepad', 'pad 6', 'pad 7', 'lenovo tab', 'surface pro', 'surface go'],
   monitors: ['monitor', 'display', 'tv', 'television', 'oled', 'qled', 'neo qled', 'bravia', 'smart tv', 'projector', 'ultrawide'],

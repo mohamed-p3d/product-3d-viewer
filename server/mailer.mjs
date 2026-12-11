@@ -90,6 +90,7 @@ function personKey(site, v) {
 // produce a second email: the person key is shared by both storefronts.
 export async function notifyRegistration({ site, visitor }) {
   if (!visitor || !visitor.id) return { skipped: 'no_visitor' }
+  if (!(await resendKey())) return { skipped: 'no_key' }
   const siteName = SITE_LABEL[site] || site
   const dedupe = `mail:reg:${site || 'p3d'}:${visitor.id}`
   const first = await redisCmd('SET', dedupe, '1', 'NX', 'EX', '2592000')
@@ -118,12 +119,18 @@ export async function notifyRegistration({ site, visitor }) {
       <p style="margin:12px 0 6px"><strong>المنتجات المختارة:</strong> لسه ماختارش</p>
       <p style="margin:12px 0 0;color:#666;font-size:13px">رقم الزائر: ${esc(visitor.id)}</p>
     </div>`
-  return send(subject, html, text)
+  const out = await send(subject, html, text)
+  if (!out || !out.ok) {
+    await redisCmd('DEL', dedupe)
+    await redisCmd('DEL', person)
+  }
+  return out
 }
 
 // Sent once, when the visitor has opened three different products.
 export async function notifyPicks({ site, visitor, products }) {
   if (!visitor || !visitor.id) return { skipped: 'no_visitor' }
+  if (!(await resendKey())) return { skipped: 'no_key' }
   const dedupe = `mail:picks:${site || 'p3d'}:${visitor.id}`
   const first = await redisCmd('SET', dedupe, '1', 'NX', 'EX', '2592000')
   if (first === null) return { skipped: 'already_notified' }
@@ -144,5 +151,7 @@ export async function notifyPicks({ site, visitor, products }) {
         ${list.map((p) => `<li style="margin:0 0 6px">${esc(p)}</li>`).join('')}
       </ol>
     </div>`
-  return send(subject, html, text)
+  const out = await send(subject, html, text)
+  if (!out || !out.ok) await redisCmd('DEL', dedupe)
+  return out
 }

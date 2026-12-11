@@ -15,6 +15,33 @@ export function nameMatch(query, name) {
   return qTokens.length ? (hits / qTokens.length) * 0.7 : 0
 }
 
+// Hard gate: a 3D model may only represent a product when its own title carries the
+// product's full model name and the brand. Close is not enough - a wrong product on
+// screen is worse than no model at all.
+const GENERIC = new Set(['the', 'and', 'for', 'with', 'new', 'pro', 'plus', 'series'])
+
+export function strictMatch(query, brand, candidateName) {
+  const q = normalize(query)
+  const n = normalize(candidateName)
+  if (!q || !n) return false
+  const b = normalize(brand)
+  const brandToken = b ? b.split(' ')[0] : ''
+  if (brandToken && brandToken.length > 2 && !n.includes(brandToken)) return false
+  if (n.includes(q)) return true
+  const qTokens = q.split(' ').filter((t) => t && !GENERIC.has(t))
+  if (!qTokens.length) return false
+  const nTokens = new Set(n.split(' '))
+  return qTokens.every((t) => nTokens.has(t))
+}
+
+const BRANDS = ['apple','samsung','sony','bose','jbl','sonos','anker','soundcore','xiaomi','redmi','oneplus','nothing','huawei','honor','oppo','vivo','google','pixel','garmin','amazfit','canon','nikon','fujifilm','panasonic','lumix','gopro','dji','lg','tcl','hisense','philips','dyson','roborock','asus','dell','lenovo','hp','microsoft','surface','marshall','sennheiser','beats','harmon kardon','tribit','keychron','ugreen','steam','nintendo','playstation','xbox']
+
+// The brand a product name carries, so the 3D gate can require it in the model title.
+export function deriveBrand(name) {
+  const n = normalize(name)
+  return BRANDS.find((b) => n.includes(b)) || ''
+}
+
 export function faceScore(faces) {
   if (!faces) return 0.4
   // Sweet spot for a phone browser: detailed enough to look real, small enough to load fast.

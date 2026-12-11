@@ -1,4 +1,4 @@
-import { rank, estBytes } from './score.mjs'
+import { rank, estBytes, strictMatch } from './score.mjs'
 
 const API = 'https://api.sketchfab.com/v3'
 const TOKEN = process.env.SKETCHFAB_TOKEN || ''
@@ -15,7 +15,7 @@ function pickThumb(thumbs) {
   return list[0]?.url || null
 }
 
-export async function searchSketchfab(query) {
+export async function searchSketchfab(query, brand = '') {
   if (!TOKEN) return []
   const url = `${API}/search?type=models&q=${encodeURIComponent(query)}&downloadable=true&archives_flavours=false&count=24`
   const r = await fetch(url, { headers: { Authorization: `Token ${TOKEN}` } })
@@ -36,7 +36,10 @@ export async function searchSketchfab(query) {
     viewerUrl: m.viewerUrl,
     uid: m.uid,
   }))
-  return rank(query, candidates).map((c) => ({ ...c, url: `/api/model/${c.uid}` }))
+  // Only models whose own title names this exact product survive.
+  const exact = candidates.filter((c) => strictMatch(query, brand, `${c.name} ${(c.tags || []).join(' ')}`))
+  if (!exact.length) return []
+  return rank(query, exact).map((c) => ({ ...c, url: `/api/model/${c.uid}` }))
 }
 
 export async function downloadGlb(uid) {

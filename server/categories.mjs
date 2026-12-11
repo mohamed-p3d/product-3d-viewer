@@ -1,0 +1,54 @@
+// Server-side gate for what may appear in the store. A wrong product is worse than a
+// missing one, so every title is classified before it can reach the UI.
+
+export const ELECTRONICS_CATEGORIES = ['phones', 'laptops', 'headphones', 'watches', 'tablets', 'tvs', 'cameras', 'speakers']
+
+const RULES = {
+  phones: ['phone', 'smartphone', 'iphone', 'galaxy s', 'galaxy z', 'pixel', 'oneplus', 'xiaomi 1', 'redmi', 'poco', 'oppo', 'vivo', 'honor', 'nothing phone', 'p60', 'mate '],
+  laptops: ['laptop', 'notebook', 'macbook', 'thinkpad', 'ideapad', 'zenbook', 'vivobook', 'xps', 'spectre', 'pavilion', 'chromebook', 'matebook', 'surface laptop'],
+  headphones: ['headphone', 'headset', 'earbud', 'earphone', 'airpods', 'buds', 'wh-1000', 'wf-1000', 'quietcomfort', 'momentum', 'beats', 'freebuds', 'soundcore', 'liberty'],
+  watches: ['watch', 'smartwatch', 'apple watch', 'galaxy watch', 'garmin', 'forerunner', 'fenix', 'amazfit', 'band '],
+  tablets: ['tablet', 'ipad', 'galaxy tab', 'matepad', 'pad 6', 'pad 7', 'lenovo tab', 'surface pro', 'surface go'],
+  tvs: ['tv', 'television', 'oled', 'qled', 'neo qled', 'bravia', 'smart tv', 'projector'],
+  cameras: ['camera', 'dslr', 'mirrorless', 'eos', 'alpha ', 'lumix', 'fujifilm x', 'gopro', 'hero 1', 'lens', 'instax', 'dji osmo', 'pocket 3'],
+  speakers: ['speaker', 'soundbar', 'boombox', 'homepod', 'sonos', 'jbl', 'partybox', 'soundlink', 'emberton', 'willen', 'stanmore', 'acton', 'charge 5', 'flip 6', 'echo '],
+}
+
+// Anything on this list is never a product for this store, whatever else matches.
+const REJECT = [
+  'fruit', 'apple fruit', 'banana', 'orange', 'mango', 'vegetable', 'food', 'snack', 'coffee pod', 'tea',
+  'sofa', 'couch', 'chair', 'table', 'bed', 'mattress', 'curtain', 'carpet', 'rug', 'kitchen', 'fridge',
+  'refrigerator', 'washing machine', 'microwave', 'dishwasher', 'vacuum cleaner bag', 'toothbrush head',
+  'board game', 'video game', 'console game', 'lego', 'puzzle', 'toy', 'doll', 'book', 'ebook', 'magazine',
+  'shirt', 'dress', 'shoe', 'sneaker', 'bag', 'watch strap only', 'phone case', 'screen protector',
+  'shampoo', 'cream', 'perfume', 'vitamin', 'supplement', 'pet', 'plant', 'seed', 'car part', 'tyre', 'tire',
+]
+
+const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff ]+/g, ' ').replace(/\s+/g, ' ').trim()
+
+export function isRejected(title) {
+  const t = norm(title)
+  if (!t) return true
+  return REJECT.some((w) => t.includes(w))
+}
+
+// Which electronics category a title belongs to, or null when it belongs to none.
+export function classify(title, hint = '') {
+  if (isRejected(title)) return null
+  const t = norm(title)
+  const h = norm(hint)
+  // A category hint from the caller wins when the title itself is ambiguous.
+  const order = h && RULES[h] ? [h, ...Object.keys(RULES).filter((k) => k !== h)] : Object.keys(RULES)
+  for (const cat of order) {
+    if (RULES[cat].some((w) => t.includes(w))) return cat
+  }
+  return null
+}
+
+// True only when the title is electronics and, if a category was asked for, belongs to it.
+export function allowed(title, cat = '') {
+  const found = classify(title, cat)
+  if (!found) return false
+  if (cat && ELECTRONICS_CATEGORIES.includes(cat)) return found === cat
+  return true
+}

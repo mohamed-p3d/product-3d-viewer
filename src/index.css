@@ -295,3 +295,8 @@ canvas { display: block; }
 .adm-tab.on{background:linear-gradient(140deg,#8a6d2f,#c9a25a);color:#151007;font-weight:700;border:none}
 .adm-prod{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .adm-in{min-height:44px;padding:10px 12px;border-radius:12px;background:#0f1218;border:1px solid rgba(255,255,255,.1);color:#e9ecf1;font-size:12px}
+
+/* The wordmark doubles as the way home from any screen. */
+.logo-button{cursor:pointer;min-height:44px;border:1px solid rgba(201,162,90,.28)}
+.logo-button:hover{border-color:rgba(201,162,90,.55)}
+.logo-button:focus-visible{outline:2px solid #c9a25a;outline-offset:2px}

@@ -500,8 +500,6 @@ export default function App() {
     { id: 'tvs', ar: 'تلفزيونات', en: 'TVs' },
     { id: 'cameras', ar: 'كاميرات', en: 'Cameras' },
     { id: 'speakers', ar: 'سبيكرات', en: 'Speakers' },
-    { id: 'gaming', ar: 'ألعاب', en: 'Gaming' },
-    { id: 'home', ar: 'أجهزة منزلية', en: 'Home' },
   ]
 
   if (category) {
@@ -672,7 +670,21 @@ export default function App() {
           <span className="credit-line">Created by Mohamed Mostafa</span>
         </div>
         <div className="flex items-start justify-between gap-3">
-          <div className="glass flex shrink-0 items-center gap-3.5 rounded-full px-4 py-2">
+          <button
+            type="button"
+            onClick={() => {
+              setHome(true)
+              setCategory(null)
+              setQuery('')
+              setResults([])
+              setTurntable(null)
+              setChoice(null)
+              setSpot(null)
+              setSheetOpen(false)
+            }}
+            aria-label={lang === 'ar' ? 'الرئيسية' : 'Home'}
+            className="glass logo-button flex shrink-0 items-center gap-3.5 rounded-full px-4 py-2 transition active:scale-95"
+          >
             <span className="mark-3d shrink-0">3D</span>
             <div className="leading-none">
               {lang === 'ar' ? (
@@ -681,7 +693,7 @@ export default function App() {
                 <span className="wordmark-en">Out of the Box</span>
               )}
             </div>
-          </div>
+          </button>
           <div className="flex items-center gap-2">
             <button
               onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
@@ -779,16 +791,16 @@ export default function App() {
       </div>
 
       {turntable && (
-        <div className="absolute inset-x-3 top-[176px] z-20">
-          <div className="glass mx-auto flex max-w-md items-center gap-2 rounded-2xl px-3 py-2">
+        <div className="absolute inset-x-3 top-[192px] z-20">
+          <div className="glass mx-auto flex max-w-md items-start gap-2 overflow-hidden rounded-2xl px-3 py-2">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[9px] font-bold text-white">360</span>
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="text-[11px] font-semibold">
+              <p className="break-words text-[11px] font-semibold leading-snug">
                 {turntable.images.length >= 3
                   ? (lang === 'ar' ? 'وضع 360° — صور المنتج الرسمية' : '360° mode — official product photos')
                   : (lang === 'ar' ? 'صورة المنتج — مفيش موديل 3D' : 'Product photo — no 3D model')}
               </p>
-              <p className="mt-0.5 text-[9.5px] text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 break-words text-[9.5px] leading-snug text-slate-500 dark:text-slate-400">
                 {turntable.pageTitle
                   ? (lang === 'ar' ? `صور من: ${turntable.pageTitle}` : `Photos from: ${turntable.pageTitle}`)
                   : (lang === 'ar' ? 'مفيش موديل 3D للمنتج ده، فبنلفّ صوره.' : 'No 3D model, so its photos turn instead.')}
@@ -809,16 +821,16 @@ export default function App() {
       )}
 
       {(spin || stalled) && (
-        <div className="absolute inset-x-3 top-[176px] z-20">
-          <div className="glass mx-auto flex max-w-md items-center gap-2 rounded-2xl px-3 py-2">
+        <div className="absolute inset-x-3 top-[192px] z-20">
+          <div className="glass mx-auto flex max-w-md items-start gap-2 overflow-hidden rounded-2xl px-3 py-2">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[9px] font-bold text-white">360</span>
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="text-[11px] font-semibold">
+              <p className="break-words text-[11px] font-semibold leading-snug">
                 {spin
                   ? (lang === 'ar' ? 'وضع 360° — الموديل ده تقيل' : '360° mode — heavy model')
                   : (lang === 'ar' ? 'الموديل ده بياخد وقت' : 'This model is slow to load')}
               </p>
-              <p className="mt-0.5 text-[9.5px] text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 break-words text-[9.5px] leading-snug text-slate-500 dark:text-slate-400">
                 {spin
                   ? (lang === 'ar' ? `بيتحرك لوحده بسلاسة (≈${estMb(active.est).toFixed(0)} ميجا)` : `Auto-spins smoothly (≈${estMb(active.est).toFixed(0)} MB)`)
                   : (lang === 'ar' ? 'تقدر تجرّب نتيجة أخف' : 'You can try a lighter result')}

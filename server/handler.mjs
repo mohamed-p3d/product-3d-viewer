@@ -8,6 +8,8 @@ import { productInfo, imageFile, streamImage } from './productinfo.mjs'
 import { createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore, requestApproval, decide, cacheGet, cacheSet, recordVisit, setPicks, removeVisitor, listProducts, saveProduct, deleteProduct, hideProduct } from './visitors.mjs'
 import { ask as askAssistant, hasAssistant } from './assistant.mjs'
 import { searchEbay, hasEbay } from './ebay.mjs'
+import { allowed } from './categories.mjs'
+import { deriveBrand } from './score.mjs'
 
 // A visitor name is letters (Arabic or Latin) plus spaces, hyphens and apostrophes.
 // No digits, no single-character names.
@@ -91,7 +93,9 @@ export async function handle(req, res) {
 
     if (p === '/api/products' && req.method === 'GET') {
       const out = await listProducts()
-      return json(res, 200, out)
+      // The store is electronics only: nothing else may reach the shelf.
+      const items = (out.items || []).filter((it) => allowed(it.name, it.category))
+      return json(res, 200, { ...out, items })
     }
 
     if (p === '/api/admin/product' && req.method === 'POST') {
@@ -191,7 +195,7 @@ export async function handle(req, res) {
           results: [{ id: 'cached', name: cached.name, brand: 'Cached', source: cached.source, url: `/api/model/cache/${encodeURIComponent(cacheKey(q))}`, thumb: cached.thumb || null }],
         })
       }
-      const results = await searchSketchfab(q)
+      const results = await searchSketchfab(q, deriveBrand(q))
       return json(res, 200, { results, needsGeneration: results.length === 0 && hasGenerator() })
     }
 
@@ -226,6 +230,7 @@ export async function handle(req, res) {
           const items = settled
             .filter((r) => r.status === 'fulfilled')
             .flatMap((r) => r.value.items)
+            .filter((it) => allowed(it.name, cat))
             .map((it) => ({ ...it, category: cat }))
           if (items.length >= 4) {
             const out = { category: cat, items, count: items.length, source: 'ebay' }
@@ -253,7 +258,10 @@ export async function handle(req, res) {
           }
         }),
       )
-      const items = settled.filter((r) => r.status === 'fulfilled' && r.value).map((r) => r.value)
+      const items = settled
+        .filter((r) => r.status === 'fulfilled' && r.value)
+        .map((r) => r.value)
+        .filter((it) => allowed(it.name, cat))
       const out = { category: cat, items, count: items.length }
       if (items.length) await cacheSet(key, out, 21600).catch(() => {})
       return json(res, 200, out)
@@ -290,7 +298,7 @@ export async function handle(req, res) {
         brand: (info.source && info.source.brand) || '',
         images: host ? images.map((src) => (src.startsWith('/') ? `${proto}://${host}${src}` : src)) : images,
         source: info.source || null,
-        found: images.length > 0,
+        found: images.length > 0 && allowed(info.pageTitle || q),
       }
       if (out.found) await cacheSet(key, out).catch(() => {})
       return json(res, 200, out)

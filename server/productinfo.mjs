@@ -29,6 +29,49 @@ const BRAND_SITE = {
   microsoft: 'microsoft.com',
   nintendo: 'nintendo.com',
   dyson: 'dyson.com',
+  oraimo: 'oraimo.com',
+  xiaomi: 'mi.com',
+  redmi: 'mi.com',
+  poco: 'mi.com',
+  logitech: 'logitech.com',
+  'logitech g': 'logitechg.com',
+  anker: 'anker.com',
+  soundcore: 'soundcore.com',
+  eufy: 'eufy.com',
+  sonos: 'sonos.com',
+  razer: 'razer.com',
+  corsair: 'corsair.com',
+  hp: 'hp.com',
+  dell: 'dell.com',
+  lenovo: 'lenovo.com',
+  asus: 'asus.com',
+  acer: 'acer.com',
+  canon: 'canon.com',
+  nikon: 'nikon.com',
+  gopro: 'gopro.com',
+  garmin: 'garmin.com',
+  fitbit: 'fitbit.com',
+  lg: 'lg.com',
+  huawei: 'huawei.com',
+  oneplus: 'oneplus.com',
+  oppo: 'oppo.com',
+  realme: 'realme.com',
+  infinix: 'infinixmobility.com',
+  tecno: 'tecno-mobile.com',
+  nokia: 'nokia.com',
+  motorola: 'motorola.com',
+  philips: 'philips.com',
+  xbox: 'xbox.com',
+  playstation: 'playstation.com',
+  meta: 'meta.com',
+  amazon: 'amazon.com',
+  nike: 'nike.com',
+  adidas: 'adidas.com',
+  casio: 'casio.com',
+  beats: 'beatsbydre.com',
+  sennheiser: 'sennheiser.com',
+  marshall: 'marshallheadphones.com',
+  huawei_audio: 'huawei.com',
 }
 
 // Named colours rendered as swatches. The names come from the source; the hex is
@@ -82,6 +125,132 @@ async function fetchPage(url) {
   return await r.text()
 }
 
+// Sites that are never a brand's own page: marketplaces, wikis, review sites, social.
+const NOT_BRAND = /(^|\.)(amazon|ebay|walmart|bestbuy|target|aliexpress|alibaba|noon|jumia|jumia\.co|konga|souq|flipkart|myntra|currys|argos|mediamarkt|wikipedia|wikimedia|youtube|reddit|twitter|x|facebook|instagram|tiktok|gsmarena|phonearena|cnet|theverge|techradar|engadget|tomshardware|quora|pinterest|linkedin|trustpilot|alibaba|dhgate|temu|shein)\./i
+
+// Major retailers we may fall back to when a brand page cannot be read.
+const RETAILER_SITES = ['bestbuy.com', 'currys.co.uk', 'argos.co.uk', 'walmart.com', 'bhphotovideo.com', 'mediamarkt.de']
+
+async function bingHrefs(q) {
+  try {
+    const html = await fetchPage(`https://www.bing.com/search?q=${encodeURIComponent(q)}&count=20`)
+    return [...new Set([...html.matchAll(/<a[^>]+href="(https?:\/\/[^"]+)"/g)].map((m) => m[1]))]
+      .filter((u) => !/bing\.com|microsoft\.com|msn\.com|go\.microsoft/.test(u))
+  } catch {
+    return []
+  }
+}
+
+// For a brand we have no domain for: ask a search engine, then take the first host
+// that is not a marketplace, wiki or review site.
+async function discoverDomain(name) {
+  for (const u of await bingHrefs(`${name} official site`)) {
+    let host = ''
+    try { host = new URL(u).host.replace(/^www\./, '') } catch { continue }
+    if (NOT_BRAND.test(host + '.')) continue
+    return host
+  }
+  return null
+}
+
+function tokensOf(name) {
+  // Words carry the product name; digit tokens ("3s", "4") tell versions apart.
+  return String(name).toLowerCase().split(/\s+/)
+    .map((w) => w.replace(/[^a-z0-9]/g, ''))
+    .filter((w) => w.length > 2 || /\d/.test(w))
+}
+
+function scoreUrl(u, tokens) {
+  const slug = u.toLowerCase()
+  let n = 0
+  for (const t of tokens) if (slug.includes(t)) n += 1
+  if (/\/product|\/products|\/p\/|\/item|-p-|\/buy|\/shop\//i.test(u)) n += 1
+  if (/newsroom|\/news\/|\/blog|\/press|article|\/support\/|\/help\//i.test(u)) n -= 2
+  return n
+}
+
+// Brand sites publish their product URLs in sitemap.xml. That is the most reliable
+// server-side way to find a product page when the site's own search is JS-only.
+async function findInSitemap(name, domain) {
+  const tokens = tokensOf(name)
+  if (!tokens.length) return null
+  const roots = [`https://www.${domain}/sitemap.xml`, `https://${domain}/sitemap.xml`]
+  for (const root of roots) {
+    let xml = ''
+    try { xml = await fetchPage(root) } catch { continue }
+    if (!/<urlset|<sitemapindex/i.test(xml)) continue
+    let locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].trim())
+    if (/<sitemapindex/i.test(xml)) {
+      const children = locs.filter((u) => /product|shop|store|sitemap/i.test(u)).slice(0, 8)
+      const gathered = []
+      for (const child of children) {
+        try {
+          const sub = await fetchPage(child)
+          gathered.push(...[...sub.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].trim()))
+        } catch { /* skip a child that fails */ }
+      }
+      locs = gathered
+    }
+    const need = tokens.length
+    const best = locs
+      .map((u) => ({ u, sc: scoreUrl(u, tokens) }))
+      .filter((c) => tokens.every((t) => c.u.toLowerCase().includes(t)))
+      .sort((a, b) => (b.sc - a.sc) || (a.u.length - b.u.length))[0]
+    void need
+    if (best) return best.u
+  }
+  return null
+}
+
+// Best product page for `name` on one domain: the site's sitemap, then a search
+// engine restricted to the domain.
+async function findPageOnDomain(name, domain) {
+  if (!domain) return null
+  const fromMap = await findInSitemap(name, domain)
+  if (fromMap) return fromMap
+  const tokens = tokensOf(name)
+  const hits = (await bingHrefs(`${name} site:${domain}`))
+    .filter((u) => u.includes(domain) && !/\/support\/|\/help\/|\.pdf$|\/login|\/cart|\/search/i.test(u))
+  const scored = hits.map((u) => ({ u, sc: scoreUrl(u, tokens) })).filter((c) => c.sc > 0).sort((a, b) => b.sc - a.sc)
+  if (scored[0]?.u) return scored[0].u
+  return await tryUrlPatterns(name, domain)
+}
+
+// Many brand sites answer their own search only in the browser. Their product URLs
+// still follow a few common shapes, so try those and keep only a page whose title
+// really is this product.
+async function tryUrlPatterns(name, domain) {
+  const tokens = tokensOf(name)
+  const slug = tokens.join('-')
+  const brandTok = tokens[0] || ''
+  const shortSlug = tokens.filter((t) => t !== brandTok).join('-') || slug
+  const shapes = [
+    `/product/${shortSlug}/`, `/products/${shortSlug}`, `/p/${shortSlug}`,
+    `/global/product/${shortSlug}/`, `/en-us/shop/p/${shortSlug}`,
+    `/shop/p/${shortSlug}`, `/product/${slug}/`, `/${shortSlug}`,
+  ]
+  for (const shape of shapes) {
+    for (const host of [`https://www.${domain}`, `https://${domain}`]) {
+      const candidate = host + shape
+      try {
+        const html = await fetchPage(candidate)
+        const title = (meta(html, 'og:title') || '') .toLowerCase()
+        if (tokens.every((t) => title.includes(t))) return candidate
+      } catch { /* shape does not exist on this site */ }
+    }
+  }
+  return null
+}
+
+// Last resort: a major retailer product page, still filtered to clean studio shots.
+async function findRetailerPage(name) {
+  for (const site of RETAILER_SITES) {
+    const u = await findPageOnDomain(name, site)
+    if (u) return u
+  }
+  return null
+}
+
 // Find the official product page with DuckDuckGo's HTML endpoint, restricted to the brand domain.
 
 // Brand pages reached directly, without a search engine: each brand exposes its own site
@@ -121,17 +290,7 @@ async function findOfficialDirect(name, brand) {
 async function findOfficialPage(name, brand) {
   const domain = BRAND_SITE[String(brand || '').toLowerCase()]
   if (!domain) return null
-  const q = encodeURIComponent(`${name} site:${domain}`)
-  try {
-    const html = await fetchPage(`https://html.duckduckgo.com/html/?q=${q}`)
-    const hits = [...html.matchAll(/href="([^"]*uddg=[^"]+)"/g)].map((m) => {
-      try { return decodeURIComponent(new URL(m[1], 'https://duckduckgo.com').searchParams.get('uddg') || '') } catch { return '' }
-    })
-    const official = hits.find((u) => u.includes(domain) && !/\/support\/|\/help\/|\.pdf$/.test(u))
-    return official || null
-  } catch {
-    return null
-  }
+  return await findPageOnDomain(name, domain)
 }
 
 function meta(html, prop) {
@@ -226,13 +385,11 @@ async function studioScore(url) {
 }
 
 async function cleanImages(candidates, limit = 6) {
-  const out = []
-  for (const src of candidates) {
-    if (out.length >= limit) break
-    const score = await studioScore(src)
-    if (score >= 0.85) out.push(src)
-  }
-  return out
+  // Score in parallel: a serial pass over ten remote images is the slowest step here.
+  const scored = await Promise.all(
+    candidates.slice(0, 12).map(async (src) => ({ src, score: await studioScore(src).catch(() => 0) })),
+  )
+  return scored.filter((s) => s.score >= 0.85).map((s) => s.src).slice(0, limit)
 }
 
 // Images are served by streaming from the origin, so they survive redeploys and cold starts
@@ -404,6 +561,36 @@ async function wikipedia(name) {
   }
 }
 
+async function readProductPage(pageUrl, name, brand, type) {
+  try {
+    const html = await fetchPage(pageUrl)
+    const blocks = jsonLdBlocks(html)
+    const product = findProduct(blocks)
+    const title = meta(html, 'og:title') || product?.name || name
+    const images = galleryFrom(product, html, pageUrl)
+    const cachedImgs = []
+    const clean = await cleanImages(images.slice(0, 10), 6)
+    for (const u of clean) {
+      const local = proxyImage(u)
+      if (!cachedImgs.includes(local)) cachedImgs.push(local)
+      if (cachedImgs.length >= 4) break
+    }
+    return {
+      name,
+      pageTitle: String(title).split(/[|–-]/)[0].trim() || null,
+      brand: product?.brand?.name || brand || null,
+      source: { url: pageUrl, type },
+      images: cachedImgs,
+      price: priceFrom(product, html),
+      colors: colorsFrom(html, product),
+      specs: [],
+      note: cachedImgs.length ? null : 'The page was reached but no clean product images were found.',
+    }
+  } catch {
+    return null
+  }
+}
+
 export async function productInfo({ name, brand: rawBrand, url }) {
   const brand = rawBrand || guessBrand(name)
   const key = infoKey(`${brand || ''} ${name}`)
@@ -413,35 +600,18 @@ export async function productInfo({ name, brand: rawBrand, url }) {
   const officialUrl = (url && /^https?:\/\//.test(url) ? url : null)
     || (await findOfficialPage(name, brand))
     || (await findOfficialDirect(name, brand))
+    || (await findPageOnDomain(name, await discoverDomain(name)))
   let result = null
 
-  if (officialUrl) {
-    try {
-      const html = await fetchPage(officialUrl)
-      const blocks = jsonLdBlocks(html)
-      const product = findProduct(blocks)
-      const title = meta(html, 'og:title') || product?.name || name
-      const images = galleryFrom(product, html, officialUrl)
-      const cachedImgs = []
-      const clean = await cleanImages(images.slice(0, 8), 6)
-      for (const u of clean) {
-        const local = proxyImage(u)
-        if (!cachedImgs.includes(local)) cachedImgs.push(local)
-        if (cachedImgs.length >= 4) break
-      }
-      result = {
-        name,
-        pageTitle: String(title).split(/[|–-]/)[0].trim() || null,
-        brand: product?.brand?.name || brand || null,
-        source: { url: officialUrl, type: 'official' },
-        images: cachedImgs,
-        price: priceFrom(product, html),
-        colors: colorsFrom(html, product),
-        specs: [],
-        note: cachedImgs.length ? null : 'Official page reached but no usable images were found.',
-      }
-    } catch (e) {
-      result = null
+  if (officialUrl) result = await readProductPage(officialUrl, name, brand, 'official')
+
+  // Brand page unreadable or empty-handed: a major retailer's product page, same
+  // clean-studio filter, still an official manufacturer shot.
+  if (!result || !result.images.length) {
+    const retailerUrl = await findRetailerPage(name)
+    if (retailerUrl) {
+      const fromRetailer = await readProductPage(retailerUrl, name, brand, 'retailer')
+      if (fromRetailer && fromRetailer.images.length) result = fromRetailer
     }
   }
 
@@ -518,3 +688,5 @@ export async function productInfo({ name, brand: rawBrand, url }) {
   await writeIndex(idx)
   return result
 }
+
+export { findPageOnDomain, findInSitemap, discoverDomain, guessBrand as gb }

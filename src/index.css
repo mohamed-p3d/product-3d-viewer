@@ -77,3 +77,29 @@ canvas { display: block; }
 .tt-disc{position:absolute;width:66%;max-width:350px;aspect-ratio:1;border-radius:50%;border:1px dashed rgba(255,255,255,.10);animation:ttSpin 18s linear infinite;pointer-events:none}
 .tt-dots{position:relative;display:flex;gap:5px}
 .tt-loading{position:relative;font-size:12px;opacity:.5}
+
+/* Wordmark: برا الصندوق / Out of the Box */
+.mark-3d{
+  display:grid;height:1.75rem;width:1.75rem;place-items:center;border-radius:9999px;
+  background:linear-gradient(140deg,#8a6d2f,#c9a25a 55%,#e8d6a8);
+  color:#1a1408;font-size:10px;font-weight:800;letter-spacing:.04em;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);
+}
+.wordmark-ar,.wordmark-en{
+  display:inline-block;white-space:nowrap;
+  color:#c9a25a;
+  text-shadow:0 1px 0 rgba(0,0,0,.45);
+}
+.wordmark-ar{
+  font-family:'Amiri','IBM Plex Sans Arabic',serif;
+  font-weight:700;font-size:20px;line-height:1.45;letter-spacing:0;
+  padding-inline:4px;
+}
+.wordmark-en{
+  font-family:'Marcellus',Georgia,serif;
+  font-size:15px;line-height:1.2;letter-spacing:.26em;text-transform:uppercase;
+}
+.dark .wordmark-ar,.dark .wordmark-en{
+  color:#eed9a8;
+  text-shadow:0 1px 12px rgba(233,203,140,.25),0 1px 0 rgba(0,0,0,.5);
+}

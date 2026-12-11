@@ -1,6 +1,7 @@
 import { getConfig } from './config'
 import { CATALOG } from './catalog'
 import { localSearch } from './score'
+import { cleanOverride } from './cleanOverrides'
 
 export async function searchModels(query) {
   const cfg = await getConfig()
@@ -55,7 +56,12 @@ export async function fetchProductInfo(product) {
   }
   const r = await fetch(`${cfg.apiBase}/api/product-info?${params}`)
   if (!r.ok) throw new Error(`Product info failed (${r.status})`)
-  return r.json()
+  const data = await r.json()
+  if (!Array.isArray(data.images) || data.images.length === 0) {
+    const o = cleanOverride(product.name)
+    if (o) data.images = o.images.slice()
+  }
+  return data
 }
 
 export { CATALOG }

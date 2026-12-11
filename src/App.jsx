@@ -294,11 +294,14 @@ export default function App() {
           <span className="credit-line">Created by Mohamed Mostafa</span>
         </div>
         <div className="flex items-start justify-between gap-3">
-          <div className="glass flex items-center gap-2.5 rounded-full px-3 py-2">
-            <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-[10px] font-bold tracking-tight text-white">3D</span>
+          <div className="glass flex shrink-0 items-center gap-3.5 rounded-full px-4 py-2">
+            <span className="mark-3d shrink-0">3D</span>
             <div className="leading-none">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em]">{t.brand}</p>
-              <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">{t.brand2}</p>
+              {lang === 'ar' ? (
+                <span className="wordmark-ar" dir="rtl">برا الصندوق</span>
+              ) : (
+                <span className="wordmark-en">Out of the Box</span>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-2">

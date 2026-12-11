@@ -263,6 +263,7 @@ export async function saveProduct(product) {
     category: String(product.category || '').slice(0, 30),
     source: String(product.source || '').slice(0, 400),
     images: (Array.isArray(product.images) ? product.images : [product.image]).filter(Boolean).slice(0, 6).map((u) => String(u).slice(0, 600)),
+    price: Math.max(0, Math.min(9999999, Number(product.price) || 0)),
     custom: true,
   }
   if (!rec.name || !rec.images.length) return { error: 'name and image are required' }

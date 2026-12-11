@@ -18,14 +18,31 @@ async function call(path, body) {
   return r.json()
 }
 
+// Optional namespace: a second storefront keeps its visitors, requests and products
+// in its own key space. The first site runs with no namespace, exactly as before.
+let NS = ''
+
+export function setNs(ns) {
+  NS = String(ns || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24)
+}
+
+export function getNs() {
+  return NS
+}
+
+// Every Redis command here puts its key in argument position 1, so one prefix at
+// this layer namespaces a whole site without touching any caller.
+const pk = (a) => (NS && typeof a === 'string' ? `${NS}:${a}` : a)
+const scoped = (args) => args.map((a, i) => (i === 1 ? pk(a) : a))
+
 async function cmd(...args) {
-  const out = await call('', args)
+  const out = await call('', scoped(args))
   return out.result
 }
 
 async function pipeline(cmds) {
   if (!cmds.length) return []
-  const out = await call('/pipeline', cmds)
+  const out = await call('/pipeline', cmds.map(scoped))
   return out.map((x) => x.result)
 }
 

@@ -5,7 +5,8 @@ import { searchSketchfab, downloadGlb, hasSketchfab } from './sketchfab.mjs'
 import { startGeneration, pollGeneration, hasGenerator } from './meshy.mjs'
 import { getCached, putCached, cacheKey } from './store.mjs'
 import { productInfo, imageFile, streamImage } from './productinfo.mjs'
-import { createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore, requestApproval, decide, cacheGet, cacheSet, recordVisit, setPicks, removeVisitor, listProducts, saveProduct, deleteProduct, hideProduct } from './visitors.mjs'
+import { createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore, requestApproval, decide, cacheGet, cacheSet, recordVisit, setPicks, removeVisitor, listProducts, saveProduct, deleteProduct, hideProduct, setNs } from './visitors.mjs'
+import { handleSite } from './siteapi.mjs'
 import { ask as askAssistant, hasAssistant } from './assistant.mjs'
 import { searchEbay, hasEbay } from './ebay.mjs'
 import { allowed, EBAY_CATEGORY_IDS } from './categories.mjs'
@@ -46,16 +47,28 @@ function nameOk(s) {
   return v.length >= 2 && v.length <= 40 && NAME_RE.test(v) && !/[0-9٠-٩]/.test(v)
 }
 
-const ORIGIN = process.env.ALLOW_ORIGIN || '*'
+// Origins allowed to call this API. ALLOW_ORIGIN behaves exactly as before (one origin or
+// "*"); ALLOW_ORIGINS also takes a comma-separated list, and every storefront this project
+// serves is always allowed, so a second site can call the same backend.
+const EXTRA_ORIGINS = ['https://out-of-the-box-live.surge.sh']
+const ORIGINS = String(process.env.ALLOW_ORIGINS || process.env.ALLOW_ORIGIN || '*')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean)
+for (const o of EXTRA_ORIGINS) if (!ORIGINS.includes(o)) ORIGINS.push(o)
+
+let activeOrigin = ORIGINS[0]
 const cors = {
-  'Access-Control-Allow-Origin': ORIGIN,
   'Access-Control-Allow-Headers': 'Content-Type',
   'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+}
+function corsHeaders() {
+  return { ...cors, 'Access-Control-Allow-Origin': activeOrigin, Vary: 'Origin' }
 }
 
 function json(res, code, body) {
   const payload = JSON.stringify(body)
-  res.writeHead(code, { ...cors, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload), 'Cache-Control': 'no-store, max-age=0' })
+  res.writeHead(code, { ...corsHeaders(), 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload), 'Cache-Control': 'no-store, max-age=0' })
   res.end(payload)
 }
 
@@ -68,9 +81,14 @@ async function readBody(req) {
 
 export async function handle(req, res) {
 
-  if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end() }
+  const reqOrigin = String(req.headers.origin || '')
+  activeOrigin = ORIGINS.includes('*') ? '*' : ORIGINS.includes(reqOrigin) ? reqOrigin : ORIGINS[0]
+  if (req.method === 'OPTIONS') { res.writeHead(204, corsHeaders()); return res.end() }
   const url = new URL(req.url, 'http://localhost')
   const p = url.pathname
+  // The first site's routes run unnamespaced; anything under /api/s2/ namespaces itself.
+  setNs('')
+  if (p.startsWith('/api/s2/')) return handleSite(req, res, url, p, json, readBody)
 
   try {
     if (p === '/api/health') {

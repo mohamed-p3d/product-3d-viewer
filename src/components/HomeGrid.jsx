@@ -1,5 +1,5 @@
 // Home: a fast shelf of products. No three.js and no model request on first paint.
-export default function HomeGrid({ items, onPick, ar, visitor, favs = [], onFav, recs = [], locked = () => false }) {
+export default function HomeGrid({ items, onPick, ar, visitor, favs = [], onFav, recs = [], locked = () => false, notice = '' }) {
   const favItems = favs.map((id) => items.find((p) => p.id === id)).filter(Boolean)
   return (
     <div className="home">
@@ -8,6 +8,7 @@ export default function HomeGrid({ items, onPick, ar, visitor, favs = [], onFav,
         <p className="home-sub">
           {ar ? 'اختار منتج وشوفه 3D أو لفة 360°' : 'Pick a product, then view it in 3D or spin it 360°'}
         </p>
+        {notice ? <p className="home-notice">{notice}</p> : null}
       </header>
 
       {visitor ? (
@@ -24,7 +25,17 @@ export default function HomeGrid({ items, onPick, ar, visitor, favs = [], onFav,
           <div className="home-fav">
             {favItems.map((p) => (
               <button key={p.id} type="button" className="home-fav-item" onClick={() => onPick(p)}>
-                <img src={p.images[0]} alt={p.name} loading="lazy" />
+                <img
+                  src={p.images[0]}
+                  alt={p.name}
+                  loading="lazy"
+                  onError={(e) => {
+                    if (!e.currentTarget.dataset.fb) {
+                      e.currentTarget.dataset.fb = '1'
+                      e.currentTarget.src = './fallback.svg'
+                    }
+                  }}
+                />
                 <span>{p.name}</span>
               </button>
             ))}
@@ -38,7 +49,17 @@ export default function HomeGrid({ items, onPick, ar, visitor, favs = [], onFav,
           <div className="home-fav">
             {recs.map((p) => (
               <button key={p.id} type="button" className="home-fav-item" onClick={() => onPick(p)}>
-                <img src={p.images[0]} alt={p.name} loading="lazy" />
+                <img
+                  src={p.images[0]}
+                  alt={p.name}
+                  loading="lazy"
+                  onError={(e) => {
+                    if (!e.currentTarget.dataset.fb) {
+                      e.currentTarget.dataset.fb = '1'
+                      e.currentTarget.src = './fallback.svg'
+                    }
+                  }}
+                />
                 <span>{p.name}</span>
               </button>
             ))}
@@ -69,7 +90,18 @@ export default function HomeGrid({ items, onPick, ar, visitor, favs = [], onFav,
               {favs.includes(p.id) ? '♥' : '♡'}
             </span>
             <span className="home-shot">
-              <img src={p.images[0]} alt={p.name} loading="lazy" decoding="async" />
+              <img
+                src={p.images[0]}
+                alt={p.name}
+                loading="lazy"
+                decoding="async"
+                onError={(e) => {
+                  if (!e.currentTarget.dataset.fb) {
+                    e.currentTarget.dataset.fb = '1'
+                    e.currentTarget.src = './fallback.svg'
+                  }
+                }}
+              />
               {locked(p.id) ? (
                 <span className="home-lock">
                   <span className="home-lock-ico">🔒</span>

@@ -12,7 +12,8 @@ export const STARTER = [
     category: 'phones',
     source: 'https://www.apple.com/shop/product/ftqm3ll/a/Refurbished-iPhone-15-Pro-128GB-Black-Titanium-Unlocked',
     images: [
-      'https://store.storeimages.cdn-apple.com/1/as-images.apple.com/is/refurb-iphone-15-pro-blacktitanium-202412?wid=1200&hei=1200&fmt=jpeg&qlt=90&.v=1731695492138',
+      'https://store.storeimages.cdn-apple.com/1/as-images.apple.com/is/refurb-iphone-15-pro-blacktitanium-202412_AV1_GEO_US?wid=1000&hei=1000&fmt=jpeg&qlt=90',
+      'https://store.storeimages.cdn-apple.com/1/as-images.apple.com/is/refurb-iphone-15-pro-blacktitanium-202412?wid=1000&hei=1000&fmt=jpeg&qlt=95&.v=1731695492138',
     ],
   },
   {
@@ -22,7 +23,8 @@ export const STARTER = [
     category: 'headphones',
     source: 'https://www.bose.com/p/headphones/bose-quietcomfort-ultra-headphones/QCUH-HEADPHONEARN.html',
     images: [
-      'https://assets.bosecreative.com/transform/0030bb24-fa1a-4b4f-acd2-966244b3181b/QCUHLE24_PDP_GALLERY_SF_Sandstone_01_2400x1800?quality=90&io=width:816,height:667,transform:fit',
+      'https://assets.bosecreative.com/transform/0030bb24-fa1a-4b4f-acd2-966244b3181b/QCUHLE24_PDP_GALLERY_SF_Sandstone_01_2400x1800?quality=90',
+      'https://assets.bosecreative.com/transform/5fb0b800-29fc-4d16-9d0f-95f9693e865b/SF_QCUH_black_gallery_2_Jefferson_816x612_x2?quality=90&io=width:816,height:612,transform:fit',
     ],
   },
   {

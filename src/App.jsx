@@ -442,16 +442,15 @@ export default function App() {
           recs={recs}
           locked={locked}
           onPick={openProduct}
+          notice={
+            adminToken
+              ? (lang === 'ar' ? 'لينك المالك · كل المنتجات مفتوحة' : 'Owner link · everything is open')
+              : approved
+                ? (lang === 'ar' ? 'المتجر كله مفتوح لك' : 'The whole store is open for you')
+                : (lang === 'ar' ? '3 منتجات مفتوحة لك · الباقي بموافقة' : '3 products open · the rest need approval')
+          }
         />
-        <p className="home-open">
-          {adminToken ? (
-            <>{lang === 'ar' ? 'انت داخل بحساب المالك: كل المنتجات مفتوحة.' : 'Owner link: everything is unlocked.'}</>
-          ) : approved ? (
-            <>{lang === 'ar' ? 'المتجر كله مفتوح لك.' : 'The whole store is open for you.'}</>
-          ) : (
-            <>{lang === 'ar' ? 'مفتوح لك مجانًا 3 منتجات بكل الأوضاع. الباقي محتاج موافقة من صاحب المتجر.' : 'Three products are open to you in every mode. The rest need the owner\'s approval.'}</>
-          )}
-        </p>
+
         {lockP ? (
           <div className="choice-backdrop" onClick={() => setLockP(null)}>
             <div className="lock-card" onClick={(e) => e.stopPropagation()}>

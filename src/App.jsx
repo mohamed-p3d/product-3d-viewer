@@ -167,13 +167,21 @@ export default function App() {
           const pics = (info?.images || []).filter(Boolean)
           if (pics.length && sharesWord(q, info.pageTitle || '')) {
             setTurntable({
-              name: info.pageTitle || q,
+              name: q,
+              pageTitle: info.pageTitle || '',
               images: pics,
               sourceUrl: info.source?.url || '',
               sourceType: info.source?.type || '',
             })
-            setActive({ id: `photos-${q}`, name: info.pageTitle || q, source: 'photos', hue: '#6366f1' })
+            // The card shows what the user searched for; the page we read from is credited separately.
+            setActive({ id: `photos-${q}`, name: q, source: 'photos', hue: '#6366f1' })
             setSheetOpen(false)
+          } else if (info && (info.images || []).length === 0 && info.source) {
+            // The page was found but nothing on it was a clean studio shot.
+            setTurntable(null)
+            setError(lang === 'ar'
+              ? `مفيش صور نضيفة للمنتج ده (${q}). الصور اللي لقيناها مش صور استوديو.`
+              : `No clean studio photos for “${q}”. What we found wasn't a clean product shot.`)
           } else {
             setTurntable(null)
             setError(t.noMatch(q))
@@ -364,9 +372,9 @@ export default function App() {
             <div className="min-w-0 flex-1 leading-tight">
               <p className="text-[11px] font-semibold">{lang === 'ar' ? 'وضع 360° — صور المنتج الرسمية' : '360° mode — official product photos'}</p>
               <p className="mt-0.5 text-[9.5px] text-slate-500 dark:text-slate-400">
-                {lang === 'ar'
-                  ? 'مفيش موديل 3D للمنتج ده، فبنلفّ صوره الرسمية.'
-                  : 'No 3D model for this product, so its official photos turn instead.'}
+                {turntable.pageTitle
+                  ? (lang === 'ar' ? `صور من: ${turntable.pageTitle}` : `Photos from: ${turntable.pageTitle}`)
+                  : (lang === 'ar' ? 'مفيش موديل 3D للمنتج ده، فبنلفّ صوره.' : 'No 3D model, so its photos turn instead.')}
               </p>
             </div>
             {turntable.sourceUrl ? (

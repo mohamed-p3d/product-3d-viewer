@@ -59,5 +59,65 @@
     "colors": [],
     "specs": [],
     "note": "No official source could be read for this product yet."
+  },
+  "bose-bose-soundlink-flex": {
+    "name": "bose soundlink flex",
+    "pageTitle": "Bose (brand)",
+    "brand": "bose",
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Bose_(brand)",
+      "type": "wikipedia"
+    },
+    "images": [],
+    "price": null,
+    "colors": [],
+    "specs": [],
+    "note": "The brand page could not be read directly, so this comes from Wikipedia.",
+    "extract": "Bose Corporation, or just Bose, ( ) is an American manufacturing company that predominantly sells audio equipment. The company was established by Amar Bose in 1964 and is based in Framingham, Massachusetts. It is best known for its home audio systems and speakers, noise-canceling headphones, professional audio products, and vehicle sound systems. Bose has a reputation for being particularly protective of its patents, trademarks, and brands. The majority owner of Bose Corporation is the Massachusetts Institute of Technology (MIT). Non-voting shares were donated to MIT by founder Amar Bose and r"
+  },
+  "samsung-samsung-galaxy-s24": {
+    "name": "samsung galaxy s24",
+    "pageTitle": "Samsung Galaxy S24",
+    "brand": "samsung",
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/Samsung_Galaxy_S24",
+      "type": "wikipedia"
+    },
+    "images": [],
+    "price": null,
+    "colors": [],
+    "specs": [],
+    "note": "The brand page could not be read directly, so this comes from Wikipedia.",
+    "extract": "The Samsung Galaxy S24 is a series of high-end Android-based smartphones manufactured, developed, produced, and marketed by Samsung Electronics as part of its flagship Galaxy S series. They collectively serve as the successors to the Galaxy S23 series. The first three smartphones (Galaxy S24, Galaxy S24+, and the Galaxy S24 Ultra) were announced on January 17, 2024, at the Samsung's Galaxy Unpacked event in San Jose, California, and they were released in the United States and Europe on January 31, 2024. The Galaxy S24 FE was unveiled at the following event on September 26, 2024, alongside the "
+  },
+  "apple-airpods-pro-2": {
+    "name": "airpods pro 2",
+    "pageTitle": "AirPods Pro",
+    "brand": "apple",
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/AirPods_Pro",
+      "type": "wikipedia"
+    },
+    "images": [],
+    "price": null,
+    "colors": [],
+    "specs": [],
+    "note": "The brand page could not be read directly, so this comes from Wikipedia.",
+    "extract": "AirPods Pro are wireless Bluetooth in-ear headphones designed by Apple, initially introduced on October 30, 2019. They are Apple's mid-range wireless headphones, available alongside the base-level AirPods and the highest-end AirPods Max.\nThe first-generation AirPods Pro use the H1 chip, also found in the second-generation base-level AirPods. Notable additions include active noise cancellation, transparency mode, automated frequency profile adjustment, IPX4 water resistance, a charging case supporting wireless charging, and interchangeable silicone ear tips.\nIn September 2022, Apple announced t"
+  },
+  "bose-bose-quietcomfort-ultra": {
+    "name": "bose quietcomfort ultra",
+    "pageTitle": "List of Bose headphones",
+    "brand": "bose",
+    "source": {
+      "url": "https://en.wikipedia.org/wiki/List_of_Bose_headphones",
+      "type": "wikipedia"
+    },
+    "images": [],
+    "price": null,
+    "colors": [],
+    "specs": [],
+    "note": "The brand page could not be read directly, so this comes from Wikipedia.",
+    "extract": "Bose has sold aviation headsets since 1989 and consumer headphones since 2000. The current range of headphones and headsets includes wireless over-ear models, true wireless in-ear models, as well as aviation and military models.\n\n"
   }
 }

@@ -1,6 +1,8 @@
 // Product info from official brand pages, with a documented fallback.
 // Nothing here invents facts: every field records the URL it was read from.
 import { createHash } from 'node:crypto'
+import jpeg from 'jpeg-js'
+import { PNG } from 'pngjs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
@@ -81,6 +83,41 @@ async function fetchPage(url) {
 }
 
 // Find the official product page with DuckDuckGo's HTML endpoint, restricted to the brand domain.
+
+// Brand pages reached directly, without a search engine: each brand exposes its own site
+// search, and we take the first product URL on the brand's own domain.
+const BRAND_SEARCH = {
+  apple: (q) => `https://www.apple.com/shop/search?q=${encodeURIComponent(q)}`,
+  bose: (q) => `https://www.bose.com/search?q=${encodeURIComponent(q)}`,
+}
+
+async function findOfficialDirect(name, brand) {
+  const key = String(brand || '').toLowerCase()
+  const domain = BRAND_SITE[key]
+  const build = BRAND_SEARCH[key]
+  if (!domain || !build) return null
+  try {
+    const html = await fetchPage(build(name))
+    const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])
+    const candidates = hrefs
+      .filter((h) => h.startsWith('/') || h.includes(domain))
+      .map((h) => { try { return new URL(h, `https://www.${domain}`).toString() } catch { return '' } })
+      .filter((u) => u && !/\.(pdf|zip)$|\/support\/|\/help\/|\/search|\/login|\/cart/i.test(u))
+    const scored = candidates
+      .map((u) => {
+        const slug = u.toLowerCase()
+        const words = String(name).toLowerCase().split(/\s+/).filter((w) => w.length > 2)
+        const hits = words.filter((w) => slug.includes(w.replace(/[^a-z0-9]/g, ''))).length
+        return { u, hits }
+      })
+      .filter((c) => c.hits > 0)
+      .sort((a, b) => b.hits - a.hits)
+    return scored[0]?.u || null
+  } catch {
+    return null
+  }
+}
+
 async function findOfficialPage(name, brand) {
   const domain = BRAND_SITE[String(brand || '').toLowerCase()]
   if (!domain) return null
@@ -142,6 +179,57 @@ function colorsFrom(text, product) {
   return [...names].slice(0, 8).map((n) => ({ name: n, hex: COLOR_HEX[n] || null }))
 }
 
+
+
+// Judge whether an image is a studio product shot: a plain near-white (or transparent)
+// border with a single subject. Shop shelves, hands and rooms all fail this.
+async function studioScore(url) {
+  try {
+    const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'image/*' }, signal: AbortSignal.timeout(12000) })
+    if (!r.ok) return 0
+    const type = r.headers.get('content-type') || ''
+    const buf = Buffer.from(await r.arrayBuffer())
+    if (!buf.length || buf.length > 8 * 1024 * 1024) return 0
+    let w, h, data
+    if (type.includes('png')) {
+      const png = PNG.sync.read(buf); w = png.width; h = png.height; data = png.data
+    } else if (type.includes('jpeg') || type.includes('jpg')) {
+      const d = jpeg.decode(buf, { useTArray: true }); w = d.width; h = d.height; data = d.data
+    } else {
+      return 0
+    }
+    if (!w || !h) return 0
+    const border = []
+    const stepX = Math.max(1, Math.floor(w / 60))
+    const stepY = Math.max(1, Math.floor(h / 60))
+    for (let x = 0; x < w; x += stepX) { border.push([x, 0]); border.push([x, h - 1]) }
+    for (let y = 0; y < h; y += stepY) { border.push([0, y]); border.push([w - 1, y]) }
+    let clean = 0
+    for (const [x, y] of border) {
+      const i = (y * w + x) * 4
+      const nearWhite = data[i] > 233 && data[i + 1] > 233 && data[i + 2] > 233
+      const transparent = data[i + 3] < 16
+      if (nearWhite || transparent) clean += 1
+    }
+    const ratio = clean / border.length
+    const squareish = Math.min(w, h) / Math.max(w, h) >= 0.62
+    if (ratio >= 0.86) return squareish ? 1 : 0.85
+    if (ratio >= 0.7) return 0.3
+    return 0
+  } catch {
+    return 0
+  }
+}
+
+async function cleanImages(candidates, limit = 6) {
+  const out = []
+  for (const src of candidates) {
+    if (out.length >= limit) break
+    const score = await studioScore(src)
+    if (score >= 0.85) out.push(src)
+  }
+  return out
+}
 
 // Images are served by streaming from the origin, so they survive redeploys and cold starts
 // (a serverless /tmp cache disappears with the instance). The frontend just gets a URL.
@@ -305,7 +393,9 @@ export async function productInfo({ name, brand: rawBrand, url }) {
   const idx = await readIndex()
   if (idx[key]) return { ...idx[key], cached: true }
 
-  const officialUrl = (url && /^https?:\/\//.test(url) ? url : null) || (await findOfficialPage(name, brand))
+  const officialUrl = (url && /^https?:\/\//.test(url) ? url : null)
+    || (await findOfficialPage(name, brand))
+    || (await findOfficialDirect(name, brand))
   let result = null
 
   if (officialUrl) {
@@ -316,7 +406,8 @@ export async function productInfo({ name, brand: rawBrand, url }) {
       const title = meta(html, 'og:title') || product?.name || name
       const images = galleryFrom(product, html)
       const cachedImgs = []
-      for (const u of images) {
+      const clean = await cleanImages(images, 6)
+      for (const u of clean) {
         const local = proxyImage(u)
         if (!cachedImgs.includes(local)) cachedImgs.push(local)
         if (cachedImgs.length >= 4) break
@@ -340,17 +431,14 @@ export async function productInfo({ name, brand: rawBrand, url }) {
   if (!result || (!result.images.length && !result.price)) {
     const wiki = await wikipedia(`${brand || ''} ${name}`.trim())
     if (wiki) {
-      const images = []
-      if (wiki.image) images.push(proxyImage(wiki.image))
-      // More angles from the same article when the lead image alone would be a one-frame "turntable".
-      if (images.length < 3 && wiki.title) {
-        const extra = await wikiGallery(wiki.title, 5)
-        for (const u of extra) {
-          if (images.length >= 5) break
-          const local = proxyImage(u)
-          if (!images.includes(local)) images.push(local)
-        }
+      const raw = []
+      if (wiki.image) raw.push(wiki.image)
+      if (raw.length < 3 && wiki.title) {
+        const extra = await wikiGallery(wiki.title, 6)
+        for (const u of extra) { if (!raw.includes(u)) raw.push(u) }
       }
+      // Only keep clean studio shots; a shop shelf is worse than nothing.
+      const images = (await cleanImages(raw, 5)).map(proxyImage)
       result = {
         name,
         pageTitle: wiki.title || null,
@@ -372,7 +460,7 @@ export async function productInfo({ name, brand: rawBrand, url }) {
     const words = `${brand || ''} ${name}`.toLowerCase().split(/\s+/).filter(Boolean)
     const seen = new Set()
     const searchTerm = words.filter((w) => (seen.has(w) ? false : seen.add(w))).join(' ')
-    const extra = await commonsImages(searchTerm, 6)
+    const extra = await cleanImages(await commonsImages(searchTerm, 8), 6)
     if (extra.length) {
       const proxied = extra.map(proxyImage)
       if (!result) {

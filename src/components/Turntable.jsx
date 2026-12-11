@@ -1,12 +1,25 @@
 import { useEffect, useMemo, useState } from 'react'
 
 /**
- * 360° turntable built from official product photos.
- * Used when a product has no usable 3D model: the frames crossfade on a shared stage
- * while each one turns slightly, so it reads as one object rotating, not a slideshow.
+ * 360° turntable built from product photos (used when a product has no usable 3D model).
+ * The photos sit on a light product plate so a white studio background reads as part of the
+ * design instead of a pasted white rectangle on the dark stage. Frames crossfade while each
+ * one turns slightly, so it reads as one object rotating rather than a slideshow.
  */
 export default function Turntable({ images, name }) {
-  const frames = useMemo(() => (images || []).filter(Boolean).slice(0, 6), [images])
+  const frames = useMemo(
+    () =>
+      (images || [])
+        .filter(Boolean)
+        // Logos and vector marks make a turntable look broken; keep real photos only.
+        .filter((u) => {
+          let raw = u
+          try { raw = decodeURIComponent(u) } catch { /* keep as is */ }
+          return !/\.svg(\?|$)/i.test(raw) && !/logo/i.test(raw)
+        })
+        .slice(0, 6),
+    [images],
+  )
   const [index, setIndex] = useState(0)
   const [loaded, setLoaded] = useState(0)
 
@@ -17,7 +30,7 @@ export default function Turntable({ images, name }) {
 
   useEffect(() => {
     if (frames.length < 2) return undefined
-    const id = setInterval(() => setIndex((i) => (i + 1) % frames.length), 2000)
+    const id = setInterval(() => setIndex((i) => (i + 1) % frames.length), 2200)
     return () => clearInterval(id)
   }, [frames.length])
 
@@ -25,19 +38,19 @@ export default function Turntable({ images, name }) {
 
   return (
     <div className="tt-stage">
+      <div className="tt-plate">
+        {frames.map((src, k) => (
+          <div key={`${src}-${k}`} className={`tt-frame ${k === index ? 'on' : ''}`}>
+            <img
+              src={src}
+              alt={name}
+              draggable={false}
+              onLoad={() => setLoaded((n) => n + 1)}
+            />
+          </div>
+        ))}
+      </div>
       <div className="tt-disc" aria-hidden="true" />
-      <div className="tt-glow" aria-hidden="true" />
-      {frames.map((src, k) => (
-        <div key={`${src}-${k}`} className={`tt-frame ${k === index ? 'on' : ''}`}>
-          <img
-            src={src}
-            alt={name}
-            draggable={false}
-            onLoad={() => setLoaded((n) => n + 1)}
-          />
-        </div>
-      ))}
-      <div className="tt-shadow" aria-hidden="true" />
       {frames.length > 1 && (
         <div className="tt-dots" aria-hidden="true">
           {frames.map((src, k) => (

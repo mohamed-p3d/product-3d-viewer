@@ -6,6 +6,8 @@ const Viewer = lazy(() => import('./components/Viewer'))
 import SearchBar from './components/SearchBar'
 import ResultsSheet, { sourceLabel } from './components/ResultsSheet'
 import InfoPanel from './components/InfoPanel'
+import HotspotCard from './components/HotspotCard'
+import { HOTSPOTS } from './lib/specs'
 import CompareSheet from './components/CompareSheet'
 import { AutoRotateIcon, CameraIcon, ExpandIcon, InfoIcon, MoonIcon, ResetIcon, ShareIcon, SunIcon } from './components/Icons'
 import { searchModels } from './lib/api'
@@ -34,11 +36,15 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [mode, setMode] = useState('idle')
-  const [active, setActive] = useState(START_MODEL)
+  const [active, setActive] = useState(() => {
+    const want = new URLSearchParams(window.location.search).get('p')
+    return (want && CATALOG.find((c) => c.id === want)) || START_MODEL
+  })
   const [sheetOpen, setSheetOpen] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [arOpen, setArOpen] = useState(false)
   const [compareOpen, setCompareOpen] = useState(false)
+  const [spot, setSpot] = useState(null)
   const [searching, setSearching] = useState(false)
   const [error, setError] = useState('')
   const [ready, setReady] = useState(false)
@@ -185,7 +191,7 @@ export default function App() {
     >
       <div className="absolute inset-0">
         <Suspense fallback={null}>
-          <Viewer url={active.url} theme={theme} autoRotate={autoRotate} view={view.name} viewNonce={view.nonce} onMeasure={onMeasure} preset={preset} quality={quality} onFps={onFps} onApi={onApi} initialCamera={initialCamera} />
+          <Viewer url={active.url} theme={theme} autoRotate={autoRotate} view={view.name} viewNonce={view.nonce} onMeasure={onMeasure} preset={preset} quality={quality} onFps={onFps} onApi={onApi} initialCamera={initialCamera} hotspots={HOTSPOTS[active.id]} onPick={setSpot} focus={spot?.pos} />
         </Suspense>
       </div>
 
@@ -276,6 +282,8 @@ export default function App() {
       </div>
 
       <InfoPanel open={infoOpen} product={active} onClose={() => setInfoOpen(false)} t={t} />
+
+      <HotspotCard spot={spot} onClose={() => setSpot(null)} t={t} lang={lang} />
 
       <ResultsSheet
         open={sheetOpen}

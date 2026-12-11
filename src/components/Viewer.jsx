@@ -50,10 +50,33 @@ function Model({ url, onMeasure }) {
   return <primitive object={prepared.object} />
 }
 
-function Scene({ url, theme, autoRotate, view, viewNonce, onMeasure, preset, quality, onFps }) {
+
+function HotspotMarker({ spot, dark, onPick }) {
+  const [hover, setHover] = useState(false)
+  return (
+    <group position={spot.pos}>
+      <mesh
+        renderOrder={999}
+        onClick={(e) => { e.stopPropagation(); onPick?.(spot) }}
+        onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer' }}
+        onPointerOut={() => { setHover(false); document.body.style.cursor = 'auto' }}
+      >
+        <sphereGeometry args={[hover ? 0.055 : 0.042, 24, 24]} />
+        <meshBasicMaterial color={hover ? '#ffffff' : '#4f7cff'} toneMapped={false} depthTest={false} depthWrite={false} />
+      </mesh>
+      <mesh>
+        <sphereGeometry args={[0.085, 20, 20]} />
+        <meshBasicMaterial color="#4f7cff" transparent opacity={0.22} toneMapped={false} depthTest={false} depthWrite={false} />
+      </mesh>
+    </group>
+  )
+}
+
+function Scene({ url, theme, autoRotate, view, viewNonce, onMeasure, preset, quality, onFps, hotspots, onPick, focus }) {
   const { size, camera } = useThree()
   const controls = useThree((s) => s.controls)
   const goal = useRef(null)
+  const targetGoal = useRef(LOOK_AT.clone())
   const [bottom, setBottom] = useState(-1)
   const handleMeasure = useCallback((m) => { setBottom(m.bottom); onMeasure?.(m) }, [onMeasure])
 
@@ -62,6 +85,7 @@ function Scene({ url, theme, autoRotate, view, viewNonce, onMeasure, preset, qua
   useEffect(() => {
     const dir = new THREE.Vector3(...(DIRS[view] || DIRS.front)).normalize()
     goal.current = dir.multiplyScalar(distance)
+    targetGoal.current = LOOK_AT.clone()
   }, [view, viewNonce, distance])
 
   useEffect(() => {
@@ -71,12 +95,20 @@ function Scene({ url, theme, autoRotate, view, viewNonce, onMeasure, preset, qua
     return () => controls.removeEventListener('start', stop)
   }, [controls])
 
+  useEffect(() => {
+    if (!focus) return
+    const spot = new THREE.Vector3(...focus)
+    const dir = spot.clone().normalize()
+    goal.current = dir.multiplyScalar(distance * 0.95)
+    targetGoal.current = spot.clone()
+  }, [focus, distance])
+
   useFrame((state, delta) => {
     if (onFps) onFps(delta)
     const g = goal.current
     if (!g) return
     camera.position.lerp(g, 0.18)
-    if (controls) { controls.target.lerp(LOOK_AT, 0.18); controls.update() }
+    if (controls) { controls.target.lerp(targetGoal.current, 0.18); controls.update() }
     if (camera.position.distanceTo(g) < 0.02) goal.current = null
   })
 
@@ -93,6 +125,9 @@ function Scene({ url, theme, autoRotate, view, viewNonce, onMeasure, preset, qua
       <directionalLight position={[0, -3, 2]} intensity={L.rim} />
       <Suspense fallback={null}>
         <Model key={url} url={url} onMeasure={handleMeasure} />
+        {(hotspots || []).map((h) => (
+          <HotspotMarker key={h.id} spot={h} dark={dark} onPick={onPick} />
+        ))}
         <Environment key={L.hdr} files={L.hdr} environmentIntensity={L.envIntensity} />
       </Suspense>
       <ContactShadows
@@ -162,7 +197,7 @@ function RestoreCamera({ initialCamera }) {
   return null
 }
 
-export default function Viewer({ url, theme, autoRotate, view, viewNonce, onMeasure, preset = 'studio', quality = 'high', onFps, onApi, initialCamera }) {
+export default function Viewer({ url, theme, autoRotate, view, viewNonce, onMeasure, preset = 'studio', quality = 'high', onFps, onApi, initialCamera, hotspots, onPick, focus }) {
   const L = LIGHTING[preset] || LIGHTING.studio
   return (
     <Canvas
@@ -178,7 +213,7 @@ export default function Viewer({ url, theme, autoRotate, view, viewNonce, onMeas
       <Exposure value={L.exposure} />
       <ApiBridge onApi={onApi} />
       <RestoreCamera initialCamera={initialCamera} />
-      <Scene url={url} theme={theme} autoRotate={autoRotate} view={view} viewNonce={viewNonce} onMeasure={onMeasure} preset={preset} quality={quality} onFps={onFps} />
+      <Scene hotspots={hotspots} onPick={onPick} focus={focus} url={url} theme={theme} autoRotate={autoRotate} view={view} viewNonce={viewNonce} onMeasure={onMeasure} preset={preset} quality={quality} onFps={onFps} />
       {quality === 'high' && (
       <EffectComposer multisampling={0}>
         <N8AO aoRadius={1.4} intensity={LIGHTING[preset]?.ao ?? 1} quality="performance" halfRes color="#000000" />

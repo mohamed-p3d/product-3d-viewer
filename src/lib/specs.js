@@ -66,3 +66,23 @@ export const SPECS = {
     ],
   },
 }
+
+// Hand-placed hotspots. The downloaded models have no named parts (Object_0…),
+// so each anchor is a position we placed and checked against the render by eye.
+export const HOTSPOTS = {
+  'airpods-pro-2': [
+    { id: 'case', label: 'علبة الشحن', labelEn: 'Charging case', desc: 'علبة MagSafe بمنفذ USB-C وسبيكر للتتبع، وزنها 50.8 جم.', descEn: 'MagSafe case with USB-C and a built-in speaker for Find My. 50.8 g.', pos: [0.62, -0.62, 0.75] },
+    { id: 'bud', label: 'الإيربد', labelEn: 'Earbud', desc: 'شيب H2، 5.3 جم للواحدة، سيلكون بأربع مقاسات.', descEn: 'H2 chip, 5.3 g each, four silicone tip sizes.', pos: [-0.15, 0.85, 0.6] },
+    { id: 'bud2', label: 'الإيربد التانية', labelEn: 'Second earbud', desc: 'نفس التصميم، مقاومة للعرق والمية IPX4.', descEn: 'Same design, IPX4 sweat and water resistance.', pos: [-0.9, -0.1, 0.7] },
+  ],
+  'sony-wh1000xm5': [
+    { id: 'cup', label: 'الإير كاب', labelEn: 'Ear cup', desc: 'جلد Soft fit leather و8 مايكات في كل كاب.', descEn: 'Soft fit leather with four mics per cup.', pos: [0.2, -0.12, 0.42] },
+    { id: 'band', label: 'الهيد باند', labelEn: 'Headband', desc: 'سلايدر بدون درجات وجسم خفيف، الوزن الكلي 250 جم.', descEn: 'Stepless slider, 250 g total.', pos: [0, 0.9, 0.12] },
+    { id: 'driver', label: 'الدرايفر', labelEn: 'Driver', desc: 'درايفر 30 مم بدوم كربون فايبر ومغناطيس نيوديميوم.', descEn: '30 mm driver, carbon-fibre dome, neodymium magnet.', pos: [-0.2, -0.12, 0.42] },
+  ],
+  'iphone-15-pro': [
+    { id: 'cam', label: 'الكاميرا', labelEn: 'Camera', desc: 'كاميرا 48 ميجابكسل أساسية + ألترا وايد + تلي 3x.', descEn: '48 MP main, ultrawide and 3x tele.', pos: [0.08, 0.5, 0.28] },
+    { id: 'body', label: 'الإطار', labelEn: 'Frame', desc: 'تيتانيوم، 187 جم، 146.6 × 70.6 × 8.25 مم.', descEn: 'Titanium, 187 g, 146.6 x 70.6 x 8.25 mm.', pos: [0, -0.15, 0.3] },
+    { id: 'port', label: 'USB-C', labelEn: 'USB-C', desc: 'منفذ USB-C للشحن ونقل البيانات بسرعة USB 3.', descEn: 'USB-C for charging and USB 3 data.', pos: [-0.04, -0.62, 0.26] },
+  ],
+}

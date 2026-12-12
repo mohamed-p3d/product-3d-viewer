@@ -94,7 +94,7 @@ export async function handle(req, res) {
 
   try {
     if (p === '/api/health') {
-      return json(res, 200, { ok: true, sketchfab: hasSketchfab(), generator: hasGenerator(), store: hasStore(), assistant: hasAssistant(), ebay: hasEbay(), mailer: Boolean(await resendKey()), cacheKey: cacheKey('probe') })
+      return json(res, 200, { ok: true, sketchfab: hasSketchfab(), generator: hasGenerator(), store: hasStore(), assistant: hasAssistant(), ebay: hasEbay(), mailer: Boolean(await resendKey()), cacheKey: cacheKey('probe'), modelGate: 3 })
     }
 
     // ---- visitors, wishlist, admin ----

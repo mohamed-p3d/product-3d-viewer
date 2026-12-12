@@ -35,10 +35,50 @@ export function scoreCandidate(c, query) {
   return name * 0.5 + faces * 0.18 + likes * 0.14 + license * 0.1 + pbr * 0.08
 }
 
+const GENERIC = new Set(['the', 'and', 'for', 'with', 'new', 'pro', 'plus', 'series'])
+const FAKE = ['alike', 'like ', 'similar', 'style ', 'compatible', 'replica', 'clone', 'knockoff', 'stand for', 'case for', 'holder', 'low poly', 'concept', 'fan art', 'cover', 'sleeve', 'skin', 'protector', 'bumper', 'wallpaper', 'icon', 'stand ', 'dock']
+const ROMAN = new Set(['ii', 'iii', 'iv', 'v'])
+const LINE = ['pro', 'air', 'se', 'lite', 'fe', 'note', 'fold', 'flip']
+const BRANDS = ['apple', 'samsung', 'sony', 'bose', 'jbl', 'sonos', 'anker', 'soundcore', 'xiaomi', 'redmi', 'oneplus', 'nothing', 'huawei', 'honor', 'oppo', 'vivo', 'google', 'pixel', 'garmin', 'amazfit', 'canon', 'nikon', 'fujifilm', 'panasonic', 'lumix', 'gopro', 'dji', 'lg', 'tcl', 'hisense', 'philips', 'dyson', 'roborock', 'asus', 'dell', 'lenovo', 'hp', 'microsoft', 'surface', 'marshall', 'sennheiser', 'beats', 'harmon kardon', 'tribit', 'keychron', 'ugreen', 'steam', 'nintendo', 'playstation', 'xbox']
+
+export function deriveBrand(name) {
+  const n = normalize(name)
+  return BRANDS.find((b) => n.includes(b)) || ''
+}
+
+// A model may only stand in for a product when its own title carries the brand, the model
+// number and the same product line. Close is not enough: a wrong product on screen is worse
+// than no model at all, so anything doubtful returns false.
+export function strictMatch(query, brand, candidateName) {
+  const q = normalize(query)
+  const n = normalize(candidateName)
+  if (!q || !n) return false
+  if (FAKE.some((w) => ` ${n} `.includes(w))) return false
+  const b = normalize(brand)
+  const brandToken = b ? b.split(' ')[0] : ''
+  if (brandToken && brandToken.length > 2 && !n.includes(brandToken)) return false
+  if (n.includes(q)) return true
+  const qTokens = q.split(' ').filter((t) => t && !GENERIC.has(t))
+  if (!qTokens.length) return false
+  const nTokens = new Set(n.split(' '))
+  if (!qTokens.every((t) => nTokens.has(t))) return false
+  const nums = q.split(' ').filter((t) => /\d/.test(t) || ROMAN.has(t))
+  if (!nums.every((t) => n.includes(t))) return false
+  const qWords = new Set(q.split(' '))
+  const nWords = new Set(n.split(' '))
+  for (const w of LINE) {
+    if (nWords.has(w) && !qWords.has(w)) return false
+  }
+  return true
+}
+
 export function localSearch(query) {
   const q = String(query || '').trim()
   if (!q) return []
+  // The demo catalogue is a last-resort local list, so it gets the same hard gate as the
+  // live search: no candidate may survive on score alone.
   return CATALOG.map((c) => ({ ...c, score: scoreCandidate(c, q) }))
+    .filter((c) => strictMatch(q, deriveBrand(q), `${c.name} ${(c.tags || []).join(' ')}`))
     .filter((c) => c.score > 0.3)
     .sort((a, b) => b.score - a.score)
     .slice(0, 6)

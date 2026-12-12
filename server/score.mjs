@@ -20,7 +20,13 @@ export function nameMatch(query, name) {
 // screen is worse than no model at all.
 const GENERIC = new Set(['the', 'and', 'for', 'with', 'new', 'pro', 'plus', 'series'])
 // Titles that describe a copy, a lookalike or an accessory of the product, not the product.
-const FAKE = ['alike', 'like ', 'similar', 'style ', 'compatible', 'replica', 'clone', 'knockoff', 'stand for', 'case for', 'holder', 'low poly', 'concept', 'fan art']
+const FAKE = ['alike', 'like ', 'similar', 'style ', 'compatible', 'replica', 'clone', 'knockoff', 'stand for', 'case for', 'holder', 'low poly', 'concept', 'fan art', 'cover', 'sleeve', 'skin', 'protector', 'bumper', 'wallpaper', 'icon', 'stand ', 'dock']
+// A model number (15, s24, wh-1000xm5, emberton ii) is what tells two products of the
+// same brand apart, so it has to appear in the model's own title too.
+const ROMAN = new Set(['ii', 'iii', 'iv', 'v'])
+export function modelTokens(q) {
+  return normalize(q).split(' ').filter((t) => /\d/.test(t) || ROMAN.has(t))
+}
 
 export function strictMatch(query, brand, candidateName) {
   const q = normalize(query)
@@ -34,7 +40,21 @@ export function strictMatch(query, brand, candidateName) {
   const qTokens = q.split(' ').filter((t) => t && !GENERIC.has(t))
   if (!qTokens.length) return false
   const nTokens = new Set(n.split(' '))
-  return qTokens.every((t) => nTokens.has(t))
+  if (!qTokens.every((t) => nTokens.has(t))) return false
+  // Every digit-bearing / roman token must be present, so "iPad Air 11" can never be
+  // served by "iPad Pro" and "Xiaomi 14" can never be served by an iPhone.
+  const nums = modelTokens(q)
+  if (!nums.every((t) => n.includes(t))) return false
+  // Same product line only. A size suffix (max / plus / ultra / mini) may differ - it is
+  // the same device in another size - but the line word itself (pro / air / se / lite / fe)
+  // has to be on both sides, so "iPad Air" can never be served by "iPad Pro".
+  const LINE = ['pro', 'air', 'se', 'lite', 'fe', 'note', 'fold', 'flip']
+  const qWords = new Set(q.split(' '))
+  const nWords = new Set(n.split(' '))
+  for (const w of LINE) {
+    if (nWords.has(w) && !qWords.has(w)) return false
+  }
+  return true
 }
 
 const FINISHES = ['black','blue','deep blue','deep-blue','titanium','silver','gold','white','green','purple','graphite','natural','pink','red','grey','gray','midnight','starlight','desert']

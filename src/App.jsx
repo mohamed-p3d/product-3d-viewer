@@ -36,6 +36,7 @@ import CategoryPage from './components/CategoryPage'
 import { getConfig } from './lib/config'
 import { getVisitor, trackView, wishlistCall, localWishlist, saveLocalWishlist, visitorStatus, requestApproval, visitPing, syncPicks } from './lib/visitor'
 import { STARTER, offerFor, FREE_PICKS } from './lib/starter'
+import { strictMatch, deriveBrand } from './lib/score'
 import { OFFICIAL_LINKS } from './lib/officialLinks'
 import { AutoRotateIcon, CameraIcon, ExpandIcon, InfoIcon, MoonIcon, ResetIcon, ShareIcon, SunIcon } from './components/Icons'
 import { searchModels, fetchProductInfo } from './lib/api'
@@ -288,7 +289,10 @@ export default function App() {
       try {
         const out = await searchModels(q)
         if (id !== reqId.current) return
-        setResults(out.results)
+        // Last gate before the stage: a model only goes up when its own title names this
+        // exact product. Anything doubtful is dropped here, never shown.
+        const strict = (out.results || []).filter((r) => strictMatch(q, deriveBrand(q), r.name || ''))
+        out.results = strict
         setMode(out.mode)
         if (out.results.length) {
           setError('')
@@ -747,7 +751,7 @@ export default function App() {
         <SearchBar value={query} onChange={setQuery} onSubmit={() => {}} loading={searching} placeholder={t.searchPlaceholder} />
         <div className="modes" role="group" aria-label={lang === 'ar' ? 'طريقة العرض' : 'View mode'}>
           {[
-            { id: '3d', label: '3D', disabled: !can3d, why: no3dReason },
+            { id: '3d', label: '3D', disabled: !can3d || noModel, why: noModel ? (lang === 'ar' ? 'موديل 3D مطابق لسه مش متاح للمنتج ده' : 'No matching 3D model for this product yet') : no3dReason },
             {
               id: '360',
               label: lang === 'ar' ? 'لفة 360°' : '360°',

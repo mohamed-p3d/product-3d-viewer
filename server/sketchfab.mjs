@@ -15,13 +15,12 @@ function pickThumb(thumbs) {
   return list[0]?.url || null
 }
 
-export async function searchSketchfab(query, brand = '') {
-  if (!TOKEN) return []
-  const url = `${API}/search?type=models&q=${encodeURIComponent(query)}&downloadable=true&archives_flavours=false&count=24`
+async function fetchOnce(q) {
+  const url = `${API}/search?type=models&q=${encodeURIComponent(q)}&downloadable=true&archives_flavours=false&count=24`
   const r = await fetch(url, { headers: { Authorization: `Token ${TOKEN}` } })
   if (!r.ok) throw new Error(`Sketchfab search failed (${r.status})`)
   const data = await r.json()
-  const candidates = (data.results || []).map((m) => ({
+  return (data.results || []).map((m) => ({
     id: m.uid,
     name: m.name,
     brand: m.user?.displayName || 'Sketchfab',
@@ -36,6 +35,27 @@ export async function searchSketchfab(query, brand = '') {
     viewerUrl: m.viewerUrl,
     uid: m.uid,
   }))
+}
+
+// Sketchfab's own search is literal, so a product name alone often returns nothing even
+// when the exact model exists. A few phrasings are tried and merged, then every candidate
+// still has to pass the strict title gate.
+export async function searchSketchfab(query, brand = '') {
+  if (!TOKEN) return []
+  const variants = [query, `${query} 3d model`, `${query} 3d`]
+  const seen = new Map()
+  for (const v of variants) {
+    let list = []
+    try {
+      list = await fetchOnce(v)
+    } catch {
+      continue
+    }
+    for (const c of list) if (!seen.has(c.uid)) seen.set(c.uid, c)
+    // Enough strict matches already: stop paying for more requests.
+    if ([...seen.values()].filter((c) => strictMatch(query, brand, `${c.name} ${(c.tags || []).join(' ')}`)).length >= 3) break
+  }
+  const candidates = [...seen.values()]
   // Only models whose own title names this exact product survive.
   const exact = candidates.filter((c) => strictMatch(query, brand, `${c.name} ${(c.tags || []).join(' ')}`))
   if (!exact.length) return []

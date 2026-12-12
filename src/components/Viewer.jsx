@@ -81,7 +81,8 @@ function Scene({ url, theme, autoRotate, view, viewNonce, onMeasure, preset, qua
   const [bottom, setBottom] = useState(-1)
   const handleMeasure = useCallback((m) => { setBottom(m.bottom); onMeasure?.(m) }, [onMeasure])
 
-  const distance = useMemo(() => (size.width < 640 ? 5.1 : 4.3) * (spinModel ? 1.45 : 1), [size.width, spinModel])
+  // Narrow screens put a lot of chrome over the stage, so the product sits further back.
+  const distance = useMemo(() => (size.width < 640 ? 6.6 : 4.6) * (spinModel ? 1.45 : 1), [size.width, spinModel])
 
   useEffect(() => {
     const dir = new THREE.Vector3(...(DIRS[view] || DIRS.front)).normalize()
@@ -120,7 +121,6 @@ function Scene({ url, theme, autoRotate, view, viewNonce, onMeasure, preset, qua
 
   return (
     <>
-      <color attach="background" args={[bg]} />
       <ambientLight intensity={L.ambient} />
       <directionalLight position={[3.5, 6, 4]} intensity={L.key} castShadow />
       <directionalLight position={[-4, 2.5, -3]} intensity={L.fill} color={dark ? '#9fb4ff' : '#ffffff'} />
@@ -222,7 +222,7 @@ export default function Viewer({ url, theme, autoRotate, view, viewNonce, onMeas
     <Canvas
       shadows
       dpr={quality === 'high' ? [1, 2] : 1}
-      gl={{ antialias: true, preserveDrawingBuffer: true, alpha: false }}
+      gl={{ antialias: true, preserveDrawingBuffer: true, alpha: true }}
       camera={{ position: [0, 0.35, 5.6], fov: 40, near: 0.1, far: 120 }}
       onCreated={({ gl }) => {
         gl.domElement.addEventListener('webglcontextlost', (e) => {

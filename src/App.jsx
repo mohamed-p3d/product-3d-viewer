@@ -661,6 +661,13 @@ export default function App() {
       className="relative h-full w-full overflow-hidden bg-[#eef0f5] text-slate-900 transition-colors duration-500 dark:bg-[#07080b] dark:text-slate-100"
     >
       <div className="absolute inset-0">
+        {stage === '3d' && can3d && (
+          <div className={`st-scene st-full ${theme === 'light' ? 'light' : 'dark'}`} aria-hidden="true">
+            <div className="st-bg" />
+            <div className="st-glow" />
+            <div className="st-floor" />
+          </div>
+        )}
         {stage !== '3d' || !can3d ? (turntable ? (
           <Turntable images={turntable.images} name={turntable.name} single={stage === 'photo' || turntable.images.length < 3} reason={turntable.reason} onApi={(a) => { ttApi.current = a }} />
         ) : (
@@ -786,7 +793,7 @@ export default function App() {
         )}
       </div>
 
-      <div className={`pointer-events-none absolute inset-x-0 bottom-[300px] z-20 ${noModel ? 'hidden' : 'flex'} justify-center px-6`}>
+      <div className={`pointer-events-none absolute inset-x-0 bottom-[160px] z-20 ${noModel ? 'hidden' : 'flex'} justify-center px-6`}>
         <div className="glass flex max-w-[300px] flex-col items-center gap-1 rounded-2xl px-3.5 py-2 text-center">
           <p className="text-[8px] font-semibold uppercase tracking-[0.26em] text-slate-500 dark:text-slate-400">{t.nowViewing}</p>
           <p className="max-w-[260px] truncate text-[15px] font-semibold leading-tight tracking-tight">{active.name}</p>

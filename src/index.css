@@ -337,3 +337,8 @@ canvas { display: block; }
 .tt-stage.light .st-scene::after{box-shadow:inset 0 0 60px rgba(90,104,124,.18),inset 0 -40px 54px -30px rgba(90,104,124,.22)}
 .tt-stage .st-shadow{z-index:2}
 .tt-stage .st-sheen{z-index:3}
+/* 3D mode sits in the same studio scene as the photos */
+.st-scene.st-full{position:absolute;inset:0;width:auto;height:auto;aspect-ratio:auto;border-radius:0}
+.st-scene.st-full::after{border-radius:0;box-shadow:inset 0 0 120px rgba(0,0,0,.55),inset 0 -80px 90px -40px rgba(0,0,0,.6)}
+.st-scene.st-full.light .st-bg{background:radial-gradient(62% 56% at 50% 34%,#fdfefe 0%,#eef1f5 46%,#dfe3e9 82%)}
+.st-scene.st-full.light::after{box-shadow:inset 0 0 100px rgba(90,104,124,.16)}

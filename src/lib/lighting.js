@@ -1,7 +1,7 @@
 export const LIGHTING = {
   studio: {
     id: 'studio', label: 'Studio', hdr: '/hdri/studio_small_09.hdr',
-    envIntensity: 1.5, exposure: 1.12, ambient: 0.34, key: 2.0, fill: 0.85, rim: 0.4,
+    envIntensity: 1.95, exposure: 1.14, ambient: 0.26, key: 2.25, fill: 0.9, rim: 0.5,
     bloom: 0.32, ao: 1.0, bgDark: '#07080b', bgLight: '#eef0f5',
   },
   outdoor: {

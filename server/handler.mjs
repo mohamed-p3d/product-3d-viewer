@@ -38,6 +38,7 @@ const CATEGORY_SEEDS = {
   power: ['Anker 737 Power Bank', 'Anker MagGo Power Bank', 'UGREEN Nexode 100W', 'Anker 622 Magnetic Battery'],
   cameras: ['Canon EOS R6 Mark II', 'Sony Alpha 7 IV', 'Nikon Z6 III', 'Fujifilm X-T5', 'Panasonic Lumix S5 II', 'GoPro HERO12 Black'],
   speakers: ['Sonos Era 300', 'JBL Charge 5', 'Marshall Emberton II', 'Bose SoundLink Flex', 'HomePod mini', 'Sonos Era 100'],
+  accessories: ['Apple AirTag', 'Anker USB-C Hub', 'Apple Pencil Pro', 'Belkin BoostCharge Pro', 'Logitech C920 Webcam', 'SanDisk Extreme SSD'],
 
 }
 
@@ -281,7 +282,8 @@ export async function handle(req, res) {
 
       const host = req.headers['x-forwarded-host'] || req.headers.host
       const proto = req.headers['x-forwarded-proto'] || 'https'
-      const settled = await Promise.allSettled(
+      // A page crawl can be slow: cap it so the storefront always gets an answer.
+      const crawl = Promise.allSettled(
         seeds.map(async (name) => {
           const info = await productInfo({ name })
           const images = (info.images || []).filter(Boolean).slice(0, 4)
@@ -297,6 +299,10 @@ export async function handle(req, res) {
           }
         }),
       )
+      const settled = await Promise.race([
+        crawl,
+        new Promise((r) => setTimeout(() => r([]), 12000)),
+      ])
       const items = settled
         .filter((r) => r.status === 'fulfilled' && r.value)
         .map((r) => r.value)

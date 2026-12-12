@@ -8,20 +8,49 @@ export default function CategoryPage({ cat, label, ar, onBack, onPick, locked })
   const [q, setQ] = useState('')
   const [sort, setSort] = useState('default')
 
+  const [loading, setLoading] = useState(true)
+
+  // Never leave the page on skeletons: the store's own catalogue fills it first,
+  // then the live source tops it up. Both are bounded so a slow crawl cannot hang.
   useEffect(() => {
     let alive = true
     setData(null)
+    setErr('')
+    setLoading(true)
     ;(async () => {
-      try {
-        const cfg = await getConfig()
-        const r = await fetch(`${cfg.apiBase}/api/category?cat=${encodeURIComponent(cat)}`)
-        const d = await r.json().catch(() => ({}))
-        if (!alive) return
-        if (d.error) setErr(ar ? 'مش قادرين نجيب الفئة دي.' : 'Could not load this category.')
-        else setData(d)
-      } catch {
-        if (alive) setErr(ar ? 'النت قطع.' : 'Connection dropped.')
+      const cfg = await getConfig().catch(() => null)
+      let local = []
+      if (cfg?.apiBase) {
+        try {
+          const rp = await fetch(`${cfg.apiBase}/api/products`)
+          const dp = await rp.json().catch(() => ({}))
+          local = (dp.items || []).filter((p) => p.category === cat)
+          if (alive && local.length) setData({ category: cat, items: local, count: local.length })
+        } catch {
+          /* the catalogue call is only a fast first paint */
+        }
       }
+      if (cfg?.apiBase) {
+        try {
+          const ctl = new AbortController()
+          const timer = setTimeout(() => ctl.abort(), 9000)
+          const r = await fetch(`${cfg.apiBase}/api/category?cat=${encodeURIComponent(cat)}`, { signal: ctl.signal })
+          clearTimeout(timer)
+          const d = await r.json().catch(() => ({}))
+          if (!alive) return
+          if (!d.error) {
+            const seen = new Set(local.map((p) => p.id))
+            const merged = [...local, ...(d.items || []).filter((p) => !seen.has(p.id))]
+            setData({ category: cat, items: merged, count: merged.length })
+            setErr('')
+          } else if (!local.length) {
+            setErr(ar ? 'مش قادرين نجيب الفئة دي.' : 'Could not load this category.')
+          }
+        } catch {
+          if (alive && !local.length) setErr(ar ? 'النت بطيء دلوقتي.' : 'The connection is slow right now.')
+        }
+      }
+      if (alive) setLoading(false)
     })()
     return () => {
       alive = false
@@ -50,7 +79,10 @@ export default function CategoryPage({ cat, label, ar, onBack, onPick, locked })
         </select>
       </div>
       {err ? <p className="cat-msg">{err}</p> : null}
-      {!data && !err ? (
+      {!loading && !err && !items.length ? (
+        <p className="cat-msg">{ar ? 'مفيش منتجات في الفئة دي دلوقتي.' : 'No products in this category yet.'}</p>
+      ) : null}
+      {loading && !data ? (
         <div className="cat-grid">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="cat-card skel">

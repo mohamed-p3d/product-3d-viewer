@@ -38,7 +38,7 @@ function upgrade(m) {
     vertexColors: m.vertexColors,
     roughness: m.roughness ?? 0.5,
     metalness: m.metalness ?? 0,
-    envMapIntensity: m.envMapIntensity ?? 1,
+    envMapIntensity: m.envMapIntensity ?? 1.45,
   })
 
   const metal = m.metalness ?? 0

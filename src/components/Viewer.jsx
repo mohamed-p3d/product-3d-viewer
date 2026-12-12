@@ -137,11 +137,11 @@ function Scene({ url, theme, autoRotate, view, viewNonce, onMeasure, preset, qua
       <ContactShadows
         key={theme}
         position={[0, bottom - 0.008, 0]}
-        opacity={dark ? 0.62 : 0.4}
-        scale={9}
-        blur={2.7}
-        far={4.5}
-        resolution={512}
+        opacity={dark ? 0.86 : 0.5}
+        scale={6.5}
+        blur={1.9}
+        far={3.2}
+        resolution={1024}
         color={dark ? '#000000' : '#2a2d36'}
       />
     </>

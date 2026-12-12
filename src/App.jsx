@@ -483,7 +483,10 @@ export default function App() {
   }
 
   const openProduct = (p) => {
-    if (!adminToken && !approved && !isFree(p.id)) {
+    // Free access is exactly the visitor's three picks; `isFree` was referenced here
+    // without ever being defined, which threw inside the click handler and swallowed
+    // the product open (the category closed, the product never appeared).
+    if (!adminToken && !approved && !picks.includes(p.id)) {
       setReqState('')
       setLockP(p)
       return

@@ -66,7 +66,14 @@ export default function CategoryPage({ cat, label, ar, onBack, onPick, locked })
     }
   }, [cat, ar])
 
+  // One card per model: the same phone arrives twice (catalogue + live crawl) with
+  // different brands, so collapse on the normalised name and keep the better entry.
+  const key = (p) => String(p.name || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, ' ').trim()
+  const fast = (p) => (String((p.images || [])[0] || '').includes('/api/img?') ? 1 : 0)
   const items = (data?.items || [])
+    .slice()
+    .sort((a, b) => fast(a) - fast(b))
+    .filter((p, i, arr) => arr.findIndex((x) => key(x) === key(p)) === i)
     .filter((p) => !q.trim() || `${p.name} ${p.brand}`.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => (sort === 'az' ? a.name.localeCompare(b.name) : sort === 'za' ? b.name.localeCompare(a.name) : 0))
 

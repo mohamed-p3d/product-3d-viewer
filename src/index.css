@@ -312,3 +312,28 @@ canvas { display: block; }
 .orbit-pad button:active{transform:scale(.94);background:rgba(201,162,90,.28)}
 .orbit-pad button:focus-visible{outline:2px solid #c9a25a;outline-offset:2px}
 @media (max-height:700px){.orbit-pad{bottom:214px;grid-template-columns:repeat(2,36px)}.orbit-pad button{width:36px;height:36px}}
+
+/* ---- photo mode as a studio scene: rigid product, depth only between layers ---- */
+.tt-stage.studio{display:grid;place-items:center;padding-bottom:120px}
+.st-scene{position:relative;width:min(78vw,320px);aspect-ratio:1;overflow:hidden;border-radius:26px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 30px 70px rgba(0,0,0,.55)}
+.st-bg{position:absolute;inset:-14%;background:radial-gradient(62% 56% at 50% 34%,#2a3444 0%,#161d27 46%,#0a0d13 80%)}
+.st-floor{position:absolute;left:-14%;right:-14%;bottom:-8%;height:46%;background:radial-gradient(54% 66% at 50% 14%,rgba(122,148,184,.34),rgba(10,13,19,0) 74%)}
+.st-glow{position:absolute;left:-20%;right:-20%;top:6%;height:64%;background:radial-gradient(42% 52% at 50% 50%,rgba(120,180,255,.10),transparent 72%)}
+.tt-stage.light .st-bg{background:radial-gradient(62% 56% at 50% 34%,#fdfefe 0%,#eef1f5 46%,#dfe3e9 82%)}
+.tt-stage.light .st-floor{background:radial-gradient(52% 62% at 50% 18%,rgba(120,134,152,.20),rgba(255,255,255,0) 72%)}
+.tt-stage.light .st-glow{display:none}
+.st-body{position:absolute;inset:0;display:grid;place-items:center;will-change:transform;transition:transform 220ms cubic-bezier(.22,.61,.36,1)}
+.st-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;opacity:0;transition:opacity 520ms ease;user-select:none;-webkit-user-drag:none;transform:scale(1.07);will-change:transform}
+.st-layer.on{opacity:1}
+.tt-stage.light .st-layer{mix-blend-mode:multiply}
+.tt-stage.dark .st-layer{filter:saturate(1.02) contrast(1.02)}
+.st-shadow{position:absolute;left:50%;bottom:15%;width:46%;height:16px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.5),rgba(0,0,0,0) 70%);filter:blur(6px);will-change:transform,opacity}
+.tt-stage.light .st-shadow{background:radial-gradient(ellipse at center,rgba(30,40,55,.24),rgba(30,40,55,0) 70%)}
+.st-sheen{position:absolute;inset:0;pointer-events:none;mix-blend-mode:soft-light;opacity:.5;background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.75) 46%,rgba(255,255,255,.18) 54%,transparent 68%);background-size:300% 100%;background-position:calc(var(--sheen,0.5) * -200%) 0}
+.tt-stage.light .st-sheen{opacity:.35}
+.tt-stage.studio .tt-dots{position:absolute;bottom:14%;left:50%;transform:translateX(-50%);display:flex;gap:5px}
+/* keep the studio reading: soft vignette + floor falloff over the photo */
+.st-scene::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:26px;box-shadow:inset 0 0 70px rgba(0,0,0,.45),inset 0 -46px 60px -30px rgba(0,0,0,.5)}
+.tt-stage.light .st-scene::after{box-shadow:inset 0 0 60px rgba(90,104,124,.18),inset 0 -40px 54px -30px rgba(90,104,124,.22)}
+.tt-stage .st-shadow{z-index:2}
+.tt-stage .st-sheen{z-index:3}

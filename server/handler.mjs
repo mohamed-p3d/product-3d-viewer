@@ -247,7 +247,8 @@ export async function handle(req, res) {
       } else {
         buf = await downloadGlb(id)
       }
-      res.writeHead(200, { ...cors, 'Content-Type': 'model/gltf-binary', 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=86400' })
+      // The model is fetched from the storefront's own origin, so it needs the CORS header too.
+      res.writeHead(200, { ...corsHeaders(), 'Content-Type': 'model/gltf-binary', 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=86400' })
       return res.end(buf)
     }
 

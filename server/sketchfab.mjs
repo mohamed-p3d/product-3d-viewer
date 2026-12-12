@@ -71,11 +71,11 @@ export async function searchSketchfab(query, brand = '') {
     }
     for (const c of list) if (!seen.has(c.uid)) seen.set(c.uid, c)
     // Enough strict matches already: stop paying for more requests.
-    if ([...seen.values()].filter((c) => strictMatch(query, brand, `${c.name} ${(c.tags || []).join(' ')}`)).length >= 3) break
+    if ([...seen.values()].filter((c) => strictMatch(query, brand, c.name)).length >= 3) break
   }
   const candidates = [...seen.values()]
   // Only models whose own title names this exact product survive.
-  const exact = candidates.filter((c) => strictMatch(query, brand, `${c.name} ${(c.tags || []).join(' ')}`))
+  const exact = candidates.filter((c) => strictMatch(query, brand, c.name))
   if (!exact.length) return []
   return rank(query, exact).map((c) => ({ ...c, url: `/api/model/${c.uid}` }))
 }

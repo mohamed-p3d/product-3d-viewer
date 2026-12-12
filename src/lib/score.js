@@ -78,7 +78,7 @@ export function localSearch(query) {
   // The demo catalogue is a last-resort local list, so it gets the same hard gate as the
   // live search: no candidate may survive on score alone.
   return CATALOG.map((c) => ({ ...c, score: scoreCandidate(c, q) }))
-    .filter((c) => strictMatch(q, deriveBrand(q), `${c.name} ${(c.tags || []).join(' ')}`))
+    .filter((c) => strictMatch(q, deriveBrand(q), c.name))
     .filter((c) => c.score > 0.3)
     .sort((a, b) => b.score - a.score)
     .slice(0, 6)

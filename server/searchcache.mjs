@@ -4,7 +4,7 @@ const BASE = process.env.UPSTASH_REDIS_REST_URL || ''
 const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || ''
 export const hasSearchCache = () => Boolean(BASE && TOKEN)
 
-const key = (q) => `p3d:search:${String(q || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, '-').replace(/^-|-$/g, '')}`
+const key = (q) => `p3d:s2:${String(q || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, '-').replace(/^-|-$/g, '')}`
 
 async function call(path) {
   const r = await fetch(`${BASE}/${path}`, { headers: { Authorization: `Bearer ${TOKEN}` } })

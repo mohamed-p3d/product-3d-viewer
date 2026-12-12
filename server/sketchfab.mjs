@@ -15,9 +15,13 @@ function pickThumb(thumbs) {
   return list[0]?.url || null
 }
 
+export const upstream = { status: 0, at: 0, error: '' }
+
 async function fetchOnce(q) {
   const url = `${API}/search?type=models&q=${encodeURIComponent(q)}&downloadable=true&archives_flavours=false&count=24`
   const r = await fetch(url, { headers: { Authorization: `Token ${TOKEN}` } })
+  upstream.status = r.status
+  upstream.at = Date.now()
   if (!r.ok) throw new Error(`Sketchfab search failed (${r.status})`)
   const data = await r.json()
   return (data.results || []).map((m) => ({
@@ -61,7 +65,8 @@ export async function searchSketchfab(query, brand = '') {
     let list = []
     try {
       list = await fetchOnce(v)
-    } catch {
+    } catch (e) {
+      upstream.error = String(e.message || e).slice(0, 80)
       continue
     }
     for (const c of list) if (!seen.has(c.uid)) seen.set(c.uid, c)

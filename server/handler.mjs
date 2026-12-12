@@ -1,7 +1,7 @@
 import { URL } from 'node:url'
 import { timingSafeEqual as tse } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { searchSketchfab, downloadGlb, hasSketchfab } from './sketchfab.mjs'
+import { searchSketchfab, downloadGlb, hasSketchfab, upstream } from './sketchfab.mjs'
 import { startGeneration, pollGeneration, hasGenerator } from './meshy.mjs'
 import { getCached, putCached, cacheKey } from './store.mjs'
 import { productInfo, imageFile, streamImage } from './productinfo.mjs'
@@ -235,7 +235,7 @@ export async function handle(req, res) {
         })
       }
       const results = await searchSketchfab(q, deriveBrand(q))
-      return json(res, 200, { results, needsGeneration: results.length === 0 && hasGenerator() })
+      return json(res, 200, { results, needsGeneration: results.length === 0 && hasGenerator(), ...(results.length ? {} : { debug: { upstream: upstream.status, error: upstream.error } }) })
     }
 
     if (p.startsWith('/api/model/') && req.method === 'GET') {

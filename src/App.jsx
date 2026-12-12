@@ -213,7 +213,9 @@ export default function App() {
 
   useEffect(() => {
     if (turntable || !active?.name) return undefined
-    const t = setTimeout(() => { fallbackToPhotos('', true) }, 2500)
+    // A model that has already arrived must never be covered by the photo fallback.
+    if (active?.url) return undefined
+    const t = setTimeout(() => { fallbackToPhotos('', true) }, 6000)
     return () => clearTimeout(t)
   }, [active?.id, active?.name, turntable, fallbackToPhotos])
 
@@ -532,7 +534,7 @@ export default function App() {
           label={lang === 'ar' ? c.ar : c.en}
           ar={lang === 'ar'}
           onBack={() => setCategory(null)}
-          onPick={openProduct}
+          onPick={(p) => { setCategory(null); openProduct(p) }}
           locked={locked}
         />
       </div>

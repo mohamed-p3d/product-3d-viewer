@@ -37,6 +37,8 @@ export function strictMatch(query, brand, candidateName) {
   return qTokens.every((t) => nTokens.has(t))
 }
 
+const FINISHES = ['black','blue','deep blue','deep-blue','titanium','silver','gold','white','green','purple','graphite','natural','pink','red','grey','gray','midnight','starlight','desert']
+
 const BRANDS = ['apple','samsung','sony','bose','jbl','sonos','anker','soundcore','xiaomi','redmi','oneplus','nothing','huawei','honor','oppo','vivo','google','pixel','garmin','amazfit','canon','nikon','fujifilm','panasonic','lumix','gopro','dji','lg','tcl','hisense','philips','dyson','roborock','asus','dell','lenovo','hp','microsoft','surface','marshall','sennheiser','beats','harmon kardon','tribit','keychron','ugreen','steam','nintendo','playstation','xbox']
 
 // The brand a product name carries, so the 3D gate can require it in the model title.
@@ -66,7 +68,10 @@ export function scoreCandidate(c, query) {
   const likes = Math.min(1, Math.log10((c.likes || 0) + 1) / 2.2)
   const license = c.license && /cc|creative|public/i.test(c.license) ? 1 : c.license ? 0.5 : 0.6
   const pbr = c.pbr === false ? 0 : 1
-  return name * 0.5 + faces * 0.18 + likes * 0.14 + license * 0.1 + pbr * 0.08
+  // A model whose title names the finish is usually the textured retail model,
+  // not a plain clay stand-in, so it reads better as the product on screen.
+  const finish = FINISHES.some((w) => normalize(String(c.name || '')).includes(w)) ? 1 : 0
+  return name * 0.5 + faces * 0.18 + likes * 0.14 + license * 0.1 + pbr * 0.08 + finish * 0.09
 }
 
 export function rank(query, candidates) {

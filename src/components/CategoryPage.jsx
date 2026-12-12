@@ -10,48 +10,57 @@ export default function CategoryPage({ cat, label, ar, onBack, onPick, locked })
 
   const [loading, setLoading] = useState(true)
 
-  // Never leave the page on skeletons: the store's own catalogue fills it first,
-  // then the live source tops it up. Both are bounded so a slow crawl cannot hang.
+  // Never leave the page on skeletons: the catalogue and the live source are
+  // fetched in parallel, the first answer paints, and both are time-capped.
   useEffect(() => {
     let alive = true
     setData(null)
     setErr('')
     setLoading(true)
+    const seen = new Set()
+    let painted = 0
+
+    const paint = (items) => {
+      if (!alive || !items.length) return
+      const fresh = items.filter((p) => p && p.id && !seen.has(p.id))
+      if (!fresh.length) return
+      fresh.forEach((p) => seen.add(p.id))
+      painted += fresh.length
+      setData((prev) => {
+        const base = prev?.items || []
+        return { category: cat, items: [...base, ...fresh], count: base.length + fresh.length }
+      })
+    }
+
+    const grab = async (url, ms, pick) => {
+      const ctl = new AbortController()
+      const timer = setTimeout(() => ctl.abort(), ms)
+      try {
+        const r = await fetch(url, { signal: ctl.signal })
+        const d = await r.json().catch(() => ({}))
+        if (!d.error) paint(pick(d))
+      } catch {
+        /* a slow or dropped call just leaves the other one to answer */
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+
     ;(async () => {
       const cfg = await getConfig().catch(() => null)
-      let local = []
-      if (cfg?.apiBase) {
-        try {
-          const rp = await fetch(`${cfg.apiBase}/api/products`)
-          const dp = await rp.json().catch(() => ({}))
-          local = (dp.items || []).filter((p) => p.category === cat)
-          if (alive && local.length) setData({ category: cat, items: local, count: local.length })
-        } catch {
-          /* the catalogue call is only a fast first paint */
-        }
+      if (!cfg?.apiBase) {
+        if (alive) { setLoading(false); setErr(ar ? 'مش قادرين نوصّل للسيرفر.' : 'Cannot reach the server.') }
+        return
       }
-      if (cfg?.apiBase) {
-        try {
-          const ctl = new AbortController()
-          const timer = setTimeout(() => ctl.abort(), 9000)
-          const r = await fetch(`${cfg.apiBase}/api/category?cat=${encodeURIComponent(cat)}`, { signal: ctl.signal })
-          clearTimeout(timer)
-          const d = await r.json().catch(() => ({}))
-          if (!alive) return
-          if (!d.error) {
-            const seen = new Set(local.map((p) => p.id))
-            const merged = [...local, ...(d.items || []).filter((p) => !seen.has(p.id))]
-            setData({ category: cat, items: merged, count: merged.length })
-            setErr('')
-          } else if (!local.length) {
-            setErr(ar ? 'مش قادرين نجيب الفئة دي.' : 'Could not load this category.')
-          }
-        } catch {
-          if (alive && !local.length) setErr(ar ? 'النت بطيء دلوقتي.' : 'The connection is slow right now.')
-        }
-      }
-      if (alive) setLoading(false)
+      await Promise.all([
+        grab(`${cfg.apiBase}/api/products`, 8000, (d) => (d.items || []).filter((p) => p.category === cat)),
+        grab(`${cfg.apiBase}/api/category?cat=${encodeURIComponent(cat)}`, 12000, (d) => d.items || []),
+      ])
+      if (!alive) return
+      setLoading(false)
+      if (!painted) setErr(ar ? 'مفيش منتجات وصلت للفئة دي. جرّب تاني.' : 'Nothing loaded for this category. Try again.')
     })()
+
     return () => {
       alive = false
     }

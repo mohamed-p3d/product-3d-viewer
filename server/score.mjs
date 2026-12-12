@@ -28,6 +28,9 @@ export function modelTokens(q) {
   return normalize(q).split(' ').filter((t) => /\d/.test(t) || ROMAN.has(t))
 }
 
+const LINE = ['pro', 'air', 'se', 'lite', 'fe', 'note', 'fold', 'flip']
+const hasWord = (hay, word) => new RegExp(`(^| )${String(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`).test(hay)
+
 export function strictMatch(query, brand, candidateName) {
   const q = normalize(query)
   const n = normalize(candidateName)
@@ -35,8 +38,16 @@ export function strictMatch(query, brand, candidateName) {
   if (FAKE.some((w) => ` ${n} `.includes(w))) return false
   const b = normalize(brand)
   const brandToken = b ? b.split(' ')[0] : ''
-  if (brandToken && brandToken.length > 2 && !n.includes(brandToken)) return false
-  if (n.includes(q)) return true
+  if (brandToken && brandToken.length > 2 && !hasWord(n, brandToken)) return false
+  // Same product line only: a line word (pro / air / se / lite / fe) on the model but not
+  // on the product means a different device, however well the rest of the name matches.
+  const qWords = new Set(q.split(' '))
+  const nWords = new Set(n.split(' '))
+  for (const w of LINE) {
+    if (nWords.has(w) && !qWords.has(w)) return false
+  }
+  // Word boundaries matter: "apple watch se" must not match "apple watch series 10".
+  if (hasWord(n, q)) return true
   const qTokens = q.split(' ').filter((t) => t && !GENERIC.has(t))
   if (!qTokens.length) return false
   const nTokens = new Set(n.split(' '))
@@ -44,17 +55,11 @@ export function strictMatch(query, brand, candidateName) {
   // Every digit-bearing / roman token must be present, so "iPad Air 11" can never be
   // served by "iPad Pro" and "Xiaomi 14" can never be served by an iPhone.
   const nums = modelTokens(q)
-  if (!nums.every((t) => n.includes(t))) return false
+  if (!nums.every((t) => hasWord(n, t))) return false
   // Same product line only. A size suffix (max / plus / ultra / mini) may differ - it is
   // the same device in another size - but the line word itself (pro / air / se / lite / fe)
   // has to be on both sides, so "iPad Air" can never be served by "iPad Pro".
-  const LINE = ['pro', 'air', 'se', 'lite', 'fe', 'note', 'fold', 'flip']
-  const qWords = new Set(q.split(' '))
-  const nWords = new Set(n.split(' '))
-  for (const w of LINE) {
-    if (nWords.has(w) && !qWords.has(w)) return false
-  }
-  return true
+    return true
 }
 
 const FINISHES = ['black','blue','deep blue','deep-blue','titanium','silver','gold','white','green','purple','graphite','natural','pink','red','grey','gray','midnight','starlight','desert']

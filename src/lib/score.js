@@ -49,6 +49,8 @@ export function deriveBrand(name) {
 // A model may only stand in for a product when its own title carries the brand, the model
 // number and the same product line. Close is not enough: a wrong product on screen is worse
 // than no model at all, so anything doubtful returns false.
+const hasWord = (hay, word) => new RegExp(`(^| )${String(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`).test(hay)
+
 export function strictMatch(query, brand, candidateName) {
   const q = normalize(query)
   const n = normalize(candidateName)
@@ -56,19 +58,22 @@ export function strictMatch(query, brand, candidateName) {
   if (FAKE.some((w) => ` ${n} `.includes(w))) return false
   const b = normalize(brand)
   const brandToken = b ? b.split(' ')[0] : ''
-  if (brandToken && brandToken.length > 2 && !n.includes(brandToken)) return false
-  if (n.includes(q)) return true
-  const qTokens = q.split(' ').filter((t) => t && !GENERIC.has(t))
-  if (!qTokens.length) return false
-  const nTokens = new Set(n.split(' '))
-  if (!qTokens.every((t) => nTokens.has(t))) return false
-  const nums = q.split(' ').filter((t) => /\d/.test(t) || ROMAN.has(t))
-  if (!nums.every((t) => n.includes(t))) return false
+  if (brandToken && brandToken.length > 2 && !hasWord(n, brandToken)) return false
+  // Same product line only: a line word (pro / air / se / lite / fe) on the model but not
+  // on the product means a different device, however well the rest of the name matches.
   const qWords = new Set(q.split(' '))
   const nWords = new Set(n.split(' '))
   for (const w of LINE) {
     if (nWords.has(w) && !qWords.has(w)) return false
   }
+  // Word boundaries matter: "apple watch se" must not match "apple watch series 10".
+  if (hasWord(n, q)) return true
+  const qTokens = q.split(' ').filter((t) => t && !GENERIC.has(t))
+  if (!qTokens.length) return false
+  const nTokens = new Set(n.split(' '))
+  if (!qTokens.every((t) => nTokens.has(t))) return false
+  const nums = q.split(' ').filter((t) => /\d/.test(t) || ROMAN.has(t))
+  if (!nums.every((t) => hasWord(n, t))) return false
   return true
 }
 

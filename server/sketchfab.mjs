@@ -42,7 +42,20 @@ async function fetchOnce(q) {
 // still has to pass the strict title gate.
 export async function searchSketchfab(query, brand = '') {
   if (!TOKEN) return []
-  const variants = [query, `${query} 3d model`, `${query} 3d`]
+  const q0 = String(query || '').trim()
+  const variants = [q0, `${q0} 3d model`, `${q0} 3d`]
+  // Retail titles carry the brand, but Sketchfab uploads often drop it ("Era 300",
+  // "Emberton II"). Searching the same product without the brand finds those, and the
+  // strict gate still requires the brand in the model's own title.
+  const b0 = String(brand || '').toLowerCase()
+  if (b0 && q0.toLowerCase().startsWith(b0)) {
+    const rest = q0.slice(b0.length).trim()
+    if (rest.length > 2) variants.push(rest)
+  }
+  // Generation written as a word on the box and as a number on the upload, and the other
+  // way round.
+  variants.push(q0.replace(/\bii\b/gi, '2').replace(/\biii\b/gi, '3').replace(/\biv\b/gi, '4'))
+  variants.push(q0.replace(/\b2\b/g, 'II').replace(/\b3\b/g, 'III'))
   const seen = new Map()
   for (const v of variants) {
     let list = []

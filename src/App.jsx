@@ -794,9 +794,8 @@ export default function App() {
       </div>
 
       <div className={`pointer-events-none absolute inset-x-0 bottom-[160px] z-20 ${noModel ? 'hidden' : 'flex'} justify-center px-6`}>
-        <div className="glass flex max-w-[300px] flex-col items-center gap-1 rounded-2xl px-3.5 py-2 text-center">
-          <p className="text-[8px] font-semibold uppercase tracking-[0.26em] text-slate-500 dark:text-slate-400">{t.nowViewing}</p>
-          <p className="max-w-[260px] truncate text-[15px] font-semibold leading-tight tracking-tight">{active.name}</p>
+        <div className="glass flex max-w-[300px] items-center gap-2 rounded-full px-3 py-1.5 text-center">
+          <p className="max-w-[190px] truncate text-[12px] font-semibold leading-tight tracking-tight">{active.name}</p>
           <div className="flex items-center gap-1.5">
             <span className="rounded-full bg-black/[0.06] px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.12em] text-slate-600 dark:bg-white/10 dark:text-slate-300">
               {active.source === 'photos' ? (lang === 'ar' ? 'صور رسمية' : 'Official photos') : t['source' + (active.source === 'sketchfab' ? 'Sketchfab' : active.source === 'ai' ? 'Ai' : 'Demo')]}

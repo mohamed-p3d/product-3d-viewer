@@ -9,6 +9,7 @@ export default function CategoryPage({ cat, label, ar, onBack, onPick, locked })
   const [sort, setSort] = useState('default')
 
   const [loading, setLoading] = useState(true)
+  const [apiBase, setApiBase] = useState('')
 
   // Never leave the page on skeletons: the catalogue and the live source are
   // fetched in parallel, the first answer paints, and both are time-capped.
@@ -48,6 +49,7 @@ export default function CategoryPage({ cat, label, ar, onBack, onPick, locked })
 
     ;(async () => {
       const cfg = await getConfig().catch(() => null)
+      if (cfg?.apiBase && alive) setApiBase(cfg.apiBase)
       if (!cfg?.apiBase) {
         if (alive) { setLoading(false); setErr(ar ? 'مش قادرين نوصّل للسيرفر.' : 'Cannot reach the server.') }
         return
@@ -118,9 +120,17 @@ export default function CategoryPage({ cat, label, ar, onBack, onPick, locked })
                 loading="lazy"
                 decoding="async"
                 onError={(e) => {
-                  if (!e.currentTarget.dataset.fb) {
-                    e.currentTarget.dataset.fb = '1'
-                    e.currentTarget.src = './fallback.svg'
+                  const img = e.currentTarget
+                  // Brand CDNs sometimes refuse a hotlinked request: fetch it through
+                  // our own server once before giving up on the picture.
+                  if (!img.dataset.px && apiBase && !String(img.src).includes('/api/img?')) {
+                    img.dataset.px = '1'
+                    img.src = `${apiBase}/api/img?u=${encodeURIComponent(p.images[0])}`
+                    return
+                  }
+                  if (!img.dataset.fb) {
+                    img.dataset.fb = '1'
+                    img.src = './fallback.svg'
                   }
                 }}
               />

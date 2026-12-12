@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { searchSketchfab, downloadGlb, hasSketchfab, upstream } from './sketchfab.mjs'
 import { startGeneration, pollGeneration, hasGenerator } from './meshy.mjs'
 import { getCached, putCached, cacheKey } from './store.mjs'
+import { getSearch, putSearch } from './searchcache.mjs'
 import { productInfo, imageFile, streamImage } from './productinfo.mjs'
 import { setMailKey, createVisitor, getVisitor, recordView, wishlist, listVisitors, hasStore, requestApproval, decide, cacheGet, cacheSet, recordVisit, setPicks, removeVisitor, listProducts, saveProduct, deleteProduct, hideProduct, setNs } from './visitors.mjs'
 import { handleSite } from './siteapi.mjs'
@@ -234,7 +235,12 @@ export async function handle(req, res) {
           results: [{ id: 'cached', name: cached.name, brand: 'Cached', source: cached.source, url: `/api/model/cache/${encodeURIComponent(cacheKey(q))}`, thumb: cached.thumb || null }],
         })
       }
+      // A product already matched keeps its result for a day, so the catalogue costs the
+      // model provider one call per product, not one per visit.
+      const remembered = await getSearch(q)
+      if (remembered) return json(res, 200, { results: remembered, needsGeneration: false, cachedSearch: true })
       const results = await searchSketchfab(q, deriveBrand(q))
+      if (results.length) await putSearch(q, results)
       return json(res, 200, { results, needsGeneration: results.length === 0 && hasGenerator(), ...(results.length ? {} : { debug: { upstream: upstream.status, error: upstream.error } }) })
     }
 
